@@ -18,7 +18,9 @@
     if(!window.isSecureContext){alert('Thông báo đẩy cần website HTTPS.');return;}if(typeof sbClient==='undefined'||!sbClient){alert('App chưa kết nối Supabase.');return;}
     try{const permission=await Notification.requestPermission();if(permission!=='granted'){alert('Bạn chưa cấp quyền thông báo cho PeakZone.');return;}
       const registration=await navigator.serviceWorker.register('/service-worker.js',{scope:'/'});await navigator.serviceWorker.ready;let sub=await registration.pushManager.getSubscription();if(!sub)sub=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64ToBytes(PZ_VAPID_PUBLIC_KEY)});
-      const j=sub.toJSON();const r=await sbClient.from('pz_push_subscriptions').upsert({court_code:courtCode(),endpoint:j.endpoint,p256dh:j.keys&&j.keys.p256dh,auth:j.keys&&j.keys.auth,player_phone:phone(),updated_at:new Date().toISOString()},{onConflict:'endpoint'});if(r.error)throw r.error;
+      const j=sub.toJSON();
+      const saved=await api({action:'save_subscription',endpoint:j.endpoint,p256dh:j.keys&&j.keys.p256dh,auth:j.keys&&j.keys.auth,player_phone:phone()},SUPABASE_KEY);
+      if(!saved||!saved.ok)throw new Error('Máy chủ chưa xác nhận lưu đăng ký thông báo.');
       const status=$('pzPushGuestStatus');if(status)status.textContent='✅ Điện thoại này đã đăng ký nhận thông báo từ sân.';alert('Đã bật nhận thông báo từ sân!');
     }catch(e){console.error('[PeakZone Push subscribe]',e);alert('Chưa đăng ký được: '+(e.message||e));}
   }
