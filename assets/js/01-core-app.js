@@ -740,12 +740,15 @@
                 state.settings.adminPinHash = await hashPin(pin); delete state.settings.adminPin; saveState();
             }
             let pushSessionReady = false;
+            let pushSessionError = '';
             try {
-                if (typeof window.pzCreatePushSession === 'function') {
-                    await window.pzCreatePushSession(email, pin);
-                    pushSessionReady = true;
+                if (typeof window.pzCreatePushSession !== 'function') {
+                    throw new Error('Không tải được module 17-push-notifications.js.');
                 }
+                await window.pzCreatePushSession(email, pin);
+                pushSessionReady = true;
             } catch (pushAuthError) {
+                pushSessionError = String(pushAuthError && pushAuthError.message || pushAuthError || 'Lỗi không xác định');
                 console.warn('[PeakZone Push] Không tạo được phiên gửi thông báo:', pushAuthError);
                 try { sessionStorage.removeItem('pz_push_owner_session'); } catch (er) {}
             }
@@ -753,7 +756,7 @@
             session = { role: 'admin', roomId: null, email, phone: '' };
             window.session = session;
             enterApp();
-            if (!pushSessionReady) setTimeout(() => toast('Đăng nhập thành công, nhưng chưa xác thực được gửi Push. Hãy kiểm tra Edge Function pz-send-push.', 'error'), 500);
+            if (!pushSessionReady) setTimeout(() => toast('Đăng nhập thành công nhưng chưa tạo được phiên gửi Push: ' + (pushSessionError || 'Không rõ nguyên nhân'), 'error'), 500);
             setTimeout(() => { if (typeof announcePendingGuestRequests === 'function') announcePendingGuestRequests(); }, 700);
             if (!hasPin) setTimeout(() => toast('⚠️ Chưa cài mã PIN! Vào Thiết lập để đặt PIN bảo vệ quyền chủ sân.', 'error'), 400);
         }
