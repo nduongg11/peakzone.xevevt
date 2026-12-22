@@ -840,7 +840,7 @@ table.pz-short #gRankBody tr:nth-child(n+6){display:none}
                                 </div>
                                 <div class="grid grid-cols-2 gap-3">
                                     <label class="block"><span class="block text-xs font-semibold text-slate-300 mb-1">Số slot tối đa (người)</span><input type="number" id="loginNewRoomMax" value="12" min="2" placeholder="12" title="Số slot tối đa" class="w-full px-3.5 py-2.5 rounded-lg bg-[#142238] border border-[#40516a] text-white text-sm outline-none focus:border-[#22d3ee]"><span class="block text-[10px] text-slate-400 mt-1 leading-snug">Số người tối đa. VD: 12</span></label>
-                                    <label class="block"><span class="block text-xs font-semibold text-slate-300 mb-1">Giá vé (đ / người)</span><input type="number" id="loginNewRoomPrice" value="60000" step="5000" min="0" placeholder="60000" title="Giá vé (đ)" class="w-full px-3.5 py-2.5 rounded-lg bg-[#142238] border border-[#40516a] text-white text-sm outline-none focus:border-[#22d3ee]"><span class="block text-[10px] text-slate-400 mt-1 leading-snug">VD: 60000 = 60.000đ</span></label>
+                                    <label class="block"><span class="block text-xs font-semibold text-slate-300 mb-1">Giá vé (đ / người)</span><input type="number" id="loginNewRoomPrice" value="" step="5000" min="0" placeholder="60000" title="Giá vé (đ)" class="w-full px-3.5 py-2.5 rounded-lg bg-[#142238] border border-[#40516a] text-white text-sm outline-none focus:border-[#22d3ee]"><span class="block text-[10px] text-slate-400 mt-1 leading-snug">VD: 60000 = 60.000đ</span></label>
                                 </div>
                                 <p class="text-[11px] text-slate-400">Bạn sẽ là người tạo phòng và được quyền điều phối sân. Mã phòng được tạo tự động.</p>
                             </div>
@@ -1819,7 +1819,7 @@ table.pz-short #gRankBody tr:nth-child(n+6){display:none}
                     <label class="block"><span class="block text-[11px] font-semibold text-slate-300 mb-1">Số slot tối đa (người)</span><input type="number" id="crMax" value="16" min="4" placeholder="16" class="px-3 py-2 rounded-lg bg-[#142238] border border-[#40516a] text-white text-sm w-full"><span class="block text-[10px] font-normal text-slate-400 mt-1 leading-snug">Số khách tối đa được vào phòng. VD: 16 (tối thiểu 4)</span></label>
                 </div>
                 <div class="grid grid-cols-2 gap-2">
-                    <label class="block"><span class="block text-[11px] font-semibold text-slate-300 mb-1">Giá vé (đ / người)</span><input type="number" id="crPrice" value="60000" step="5000" min="0" placeholder="60000" class="px-3 py-2 rounded-lg bg-[#142238] border border-[#40516a] text-[#2dd4bf] text-sm w-full"><span class="block text-[10px] font-normal text-slate-400 mt-1 leading-snug">Tiền vé mỗi khách phải đóng. VD: 60000 = 60.000đ</span></label>
+                    <label class="block"><span class="block text-[11px] font-semibold text-slate-300 mb-1">Giá vé (đ / người)</span><input type="number" id="crPrice" value="" step="5000" min="0" placeholder="60000" class="px-3 py-2 rounded-lg bg-[#142238] border border-[#40516a] text-[#2dd4bf] text-sm w-full"><span class="block text-[10px] font-normal text-slate-400 mt-1 leading-snug">Tiền vé mỗi khách phải đóng. VD: 60000 = 60.000đ</span></label>
                     <label class="block"><span class="block text-[11px] font-semibold text-slate-300 mb-1">Mức giao lưu (chai / trận)</span><input type="number" id="crBet" value="2" min="0" max="99" placeholder="2" title="Số chai Nộp &amp; Húp mặc định cho mỗi trận mới trong phòng" aria-label="Số chai mặc định mỗi trận" class="px-3 py-2 rounded-lg bg-[#142238] border border-[#40516a] text-[#22d3ee] text-sm w-full"><span class="block text-[10px] font-normal text-slate-400 mt-1 leading-snug">Số chai Nộp &amp; Húp mặc định mỗi trận mới. VD: 2 (trận đôi phải là số chẵn)</span></label>
                 </div>
                 <div class="grid grid-cols-2 gap-2">
@@ -3521,7 +3521,7 @@ table.pz-short #gRankBody tr:nth-child(n+6){display:none}
             const r = getRoom(typeof roomIdArg === 'string' ? roomIdArg : selectedRoomId); if (!r) return;
             const say = (m, t) => { if (!silent) toast(m, t); };
             const busyIds = busyPlayerIds();
-            const pool = state.players.filter(p => p.roomId === r.id && p.approved !== false && !busyIds.has(p.id))
+            const pool = state.players.filter(p => p.roomId === r.id && !p.left && p.approved !== false && !busyIds.has(p.id))
                 .sort((a, b) => (a.playedCount || 0) - (b.playedCount || 0) || (a.lastFinishedAt || 0) - (b.lastFinishedAt || 0));
             const court = freeCourtFor(r);
             if (!court) { say('Các sân của phòng này đang kín!', 'error'); return; }
@@ -4199,7 +4199,7 @@ table.pz-short #gRankBody tr:nth-child(n+6){display:none}
             const cards = playerCards + bookingCards;
             const personalHeading = `<p class="text-xs text-slate-500">Khách: <b class="text-slate-800">${esc(session.name || mine[0]?.name || 'Khách')}</b></p>`;
             const paymentTarget = document.getElementById('pzGuestPaymentResult') || document.getElementById('guestBillResult');
-            if (paymentTarget) paymentTarget.innerHTML = personalHeading + note + (cards || '<p class="text-xs text-slate-500">Chưa có khoản cần thanh toán của bạn.</p>') + `<div class="mt-4 pt-3 border-t border-[#40516a]"><button onclick="finishMyXeveSession()" class="w-full py-2.5 rounded-lg bg-rose-500/15 border border-rose-500/30 text-rose-300 font-bold text-sm hover:bg-rose-500/20">🏁 Kết thúc xé vé của tôi</button><p class="text-[10px] text-slate-500 mt-1 text-center">Chỉ kết thúc phiên của bạn; người chơi khác vẫn tiếp tục.</p></div>`;
+            if (paymentTarget) paymentTarget.innerHTML = personalHeading + note + (cards || '<p class="text-xs text-slate-500">Chưa có khoản cần thanh toán của bạn.</p>') + `<div class="mt-4 pt-3 border-t border-[#40516a]"><button onclick="finishMyXeveSession()" class="w-full py-2.5 rounded-lg bg-rose-500/15 border border-rose-500/30 text-rose-300 font-bold text-sm hover:bg-rose-500/20">🚪 Thoát phòng</button><p class="text-[10px] text-slate-500 mt-1 text-center">Chỉ kết thúc phiên của bạn; người chơi khác vẫn tiếp tục.</p></div>`;
         }
         async function finishMyXeveSession() {
             if (!isGuest()) return;
@@ -8486,7 +8486,7 @@ function renderGuestHomeCard() {
         mine: !!(myAthlete && [...(m.teamA || []), ...(m.teamB || [])].includes(myAthlete.id))
     }));
     // Người đang chờ ra sân (đã được duyệt, chưa ở trong trận nào)
-    const waitingPlayers = athletes.filter(p => !busy.has(p.id)).sort((x, y) => (x.lastFinishedAt || 0) - (y.lastFinishedAt || 0));
+    const waitingPlayers = athletes.filter(p => !p.left && !busy.has(p.id)).sort((x, y) => (x.lastFinishedAt || 0) - (y.lastFinishedAt || 0));
     const upcomingMatches = waitingPlayers;
 
     // Trận đã hoàn thành lấy từ nhật ký (logs kind = match)
@@ -8610,7 +8610,7 @@ ${currentRoom.id ? `<p class="text-[11px] text-cyan-200 mt-1.5">🎟️ Vé <b>$
             <div class="grid ${allowMatchReg ? 'grid-cols-3' : 'grid-cols-2'} gap-2.5">
                 <button type="button" onclick="openManualMatchModal()" class="pz-qa-tile"><span class="pz-qa-ico">👥</span>Chọn người vào sân</button>
                 <button type="button" onclick="openGuestPersonalCheckin()" class="pz-qa-tile"><span class="pz-qa-ico">📷</span>Thẻ check-in</button>
-                ${allowMatchReg ? `<button type="button" onclick="scrollGuestSection('gSecRegister')" class="pz-qa-tile"><span class="pz-qa-ico">📝</span>Đăng ký / Vào phòng</button>` : ''}
+                ${allowMatchReg ? `<button type="button" onclick="scrollGuestSection('gSecRegister')" class="pz-qa-tile"><span class="pz-qa-ico">📝</span>Đăng ký xé vé</button>` : ''}
             </div>
         </section>
         ${currentRoom.id && (typeof courtsOfRoom === 'function') ? `<section><details class="pz-fold">
@@ -8643,7 +8643,7 @@ ${currentRoom.id ? `<p class="text-[11px] text-cyan-200 mt-1.5">🎟️ Vé <b>$
         <!-- 5. HỒ SƠ CÁ NHÂN -->
         <section id="gSecProfile" class="p-4 rounded-2xl bg-[#0f172a] border border-slate-800 space-y-3">
             <h3 class="text-sm font-bold text-cyan-300">👤 Hồ sơ cá nhân</h3>
-            ${!myAthlete ? `<div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200">Số điện thoại này chưa có hồ sơ người chơi trong sân nên chưa có số liệu. Hãy vào mục <b>Phòng</b> để check-in; sau khi chủ sân duyệt, trận đấu và Nộp/Húp của bạn sẽ hiện ở đây. <button type="button" onclick="switchTab('rooms')" class="ml-1 underline font-semibold">Mở mục Phòng</button></div>` : (myPending ? '<div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200">⏳ Yêu cầu check-in của bạn đang chờ chủ sân duyệt.</div>' : '')}
+            ${!myAthlete ? `<div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200">Số điện thoại này chưa có hồ sơ người chơi trong sân nên chưa có số liệu. Hãy vào mục <b>đăng ký xé vé</b> để check-in; trận đấu và Nộp/Húp của bạn sẽ hiện ở đây. <button type="button" onclick="scrollGuestSection('gSecRegister')" class="ml-1 underline font-semibold">Đăng ký</button></div>` : (myPending ? '<div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200">⏳ Yêu cầu check-in của bạn đang chờ chủ sân duyệt.</div>' : '')}
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
                 <div class="p-3 rounded-xl bg-slate-900 border border-slate-800">
                     <div class="text-slate-400">Vận động viên</div>
@@ -8826,7 +8826,7 @@ ${(Array.isArray(st.courts) ? st.courts : []).map(c => `<option value="${esc(c.n
 <div class="text-sm font-bold text-cyan-400">🚪 Đăng ký thi đấu / Vào phòng</div>
 <label class="block"><span class="block text-[11px] font-semibold text-slate-300 mb-0.5">Mã phòng muốn vào</span><input id="gBookRoomCode" type="text" value="${s.roomCode || ''}" placeholder="P01" class="w-full px-2.5 py-1.5 text-xs rounded bg-slate-800 border border-slate-600 text-white uppercase"><span class="block text-[10px] text-slate-400 mt-0.5 leading-snug">Hỏi chủ sân mã phòng. VD: P01</span></label>
 <label class="block"><span class="block text-[11px] font-semibold text-slate-300 mb-0.5">Ghi chú</span><input id="gBookRoomNote" type="text" placeholder="VD: trình Trung Bình, đi 2 người" class="w-full px-2.5 py-1.5 text-xs rounded bg-slate-800 border border-slate-600 text-white"><span class="block text-[10px] text-slate-400 mt-0.5 leading-snug">VD: trình Trung Bình, đi 2 người</span></label>
-<button onclick="submitGuestRequest('room')" class="w-full py-1.5 text-xs font-semibold rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white">Gửi yêu cầu vào phòng</button>
+<button onclick="submitGuestRequest('room')" class="w-full py-1.5 text-xs font-semibold rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white">Vào phòng</button>
 </div>
 <div class="p-3 rounded-xl bg-slate-900/70 border border-slate-700 space-y-2">
 <div class="text-sm font-bold text-lime-400">🏟️ Tạo phòng xé vé</div>
@@ -8837,15 +8837,12 @@ ${(Array.isArray(st.courts) ? st.courts : []).map(c => `<option value="${esc(c.n
 </div>
 <div class="grid grid-cols-2 gap-2">
 <label class="block"><span class="block text-[11px] font-semibold text-slate-300 mb-0.5">Số slot tối đa (người)</span><input id="gCrMax" type="number" value="12" min="2" placeholder="12" title="Số slot tối đa" class="w-full px-2.5 py-1.5 text-xs rounded bg-slate-800 border border-slate-600 text-white"><span class="block text-[10px] text-slate-400 mt-0.5 leading-snug">VD: 12</span></label>
-<label class="block"><span class="block text-[11px] font-semibold text-slate-300 mb-0.5">Giá vé (đ / người)</span><input id="gCrPrice" type="number" value="60000" step="5000" min="0" placeholder="60000" title="Giá vé (đ)" class="w-full px-2.5 py-1.5 text-xs rounded bg-slate-800 border border-slate-600 text-white"><span class="block text-[10px] text-slate-400 mt-0.5 leading-snug">VD: 60000 = 60.000đ</span></label>
+<label class="block"><span class="block text-[11px] font-semibold text-slate-300 mb-0.5">Giá vé (đ / người)</span><input id="gCrPrice" type="number" value="" step="5000" min="0" placeholder="60000" title="Giá vé (đ)" class="w-full px-2.5 py-1.5 text-xs rounded bg-slate-800 border border-slate-600 text-white"><span class="block text-[10px] text-slate-400 mt-0.5 leading-snug">VD: 60000 = 60.000đ</span></label>
 </div>
 <button onclick="guestCreateRoom()" class="w-full py-1.5 text-xs font-semibold rounded-lg bg-lime-600 hover:bg-lime-500 text-white">Tạo phòng ngay</button>
 </div>
 </section>` : ''}
-        <section id="gSecMyReq" class="space-y-1.5">
-            <div class="text-[11px] uppercase font-semibold text-slate-400">Yêu cầu của bạn</div>
-            <div id="gMyRequests" class="space-y-1.5"></div>
-        </section>
+        
         <nav class="pz-guest-bottom-nav" aria-label="Điều hướng khu vực khách">
             <button type="button" onclick="scrollGuestSection('gSecLive',this)" class="is-active"><span>⚡</span><small>Trực tiếp</small></button>
             <button type="button" onclick="scrollGuestSection('gSecProfile',this)"><span>👤</span><small>Hồ sơ</small></button>
@@ -10823,7 +10820,7 @@ pzAfter('renderAll',function(){if(guest())setTimeout(renderGuestPublic,0);if(isO
 <script>
 /* Màn hình khách chia 4 tab */
 (function () {
-  const TABS = [['live', '⚡', 'Trực tiếp'], ['reg', '📝', 'Đăng ký'], ['rank', '🏆', 'Xếp hạng'], ['me', '👤', 'Tôi']];
+  const TABS = [['live', '⚡', 'Trực tiếp'], ['reg', '📝', 'Đăng ký'], ['rank', '🏆', 'Xếp hạng'], ['me', '👤', 'Tổng kết']];
   const BY_ID = { gSecLive: 'live', gSecRegister: 'reg', gSecMyReq: 'reg', gSecRank: 'rank', gSecProfile: 'me', pzGuestPayments: 'me', pzVenueReviews: 'me' };
   let active = 'live';
   const opened = new Set();
@@ -10994,11 +10991,11 @@ pzAfter('renderAll',function(){if(guest())setTimeout(renderGuestPublic,0);if(isO
     const c=new Date(); c.setHours(21,0,0,0); if(Date.now()<c.getTime())c.setDate(c.getDate()-1);
     ensure();
     const busy=busyPlayerIds();
-    const out=(state.players||[]).filter(p=>p.approved!==false&&p.joinedAt<c.getTime()&&!busy.has(p.id));
+    const out=(state.players||[]).filter(p=>!p.left&&p.approved!==false&&p.joinedAt<c.getTime()&&!busy.has(p.id));
     if(!out.length)return;
     const ids=new Set(out.map(p=>p.id));
-    out.forEach(p=>{const d=billOf(p).due; if(d>0)addAuditLog(`21h: ${p.name} ${p.phone||''} còn nợ ${fmtMoney(d)}`); carryOutPlayer(p);});
-    state.players=state.players.filter(p=>!ids.has(p.id));
+    out.forEach(p=>{const d=billOf(p).due; if(d>0)addAuditLog(`21h: ${p.name} ${p.phone||''} còn nợ ${fmtMoney(d)}`);});
+    out.forEach(p=>p.left=true);
     addAuditLog(`Tự động đưa ${out.length} khách ra khỏi phòng lúc 21h`);
     saveState(); renderAll();
   }
@@ -11077,20 +11074,9 @@ pzAfter('renderAll',function(){if(guest())setTimeout(renderGuestPublic,0);if(isO
   /* Khách tự thoát phòng, kể cả khi còn nợ */
   const me=()=>session?.role==='guest'&&d(session.phone)?(state.players||[]).find(p=>d(p.phone)===d(session.phone)&&(!session.roomId||p.roomId===session.roomId)):null;
   const btn=document.createElement('button');
-  btn.type='button'; btn.textContent='🚪 Thoát phòng';
+  btn.type='button'; btn.textContent='🚪 Thoát phòng'; btn.onclick=()=>window.vtLeave();
   btn.style.cssText='display:none;position:fixed;right:12px;bottom:calc(128px + env(safe-area-inset-bottom,0px));z-index:9999;background:#e11d48;color:#fff;font-weight:700;font-size:13px;padding:8px 12px;border-radius:999px';
-  btn.onclick=()=>{
-    const p=me(); if(!p)return;
-    if(busyPlayerIds().has(p.id)){toast('Bạn đang trong trận, hãy thoát sau khi trận kết thúc.','error');return;}
-    const b=billOf(p);
-    if(!confirm(b.due>0?`Bạn còn ${fmtMoney(b.due)} chưa thanh toán. Vẫn thoát phòng?`:'Thoát phòng?'))return;
-    const owe=Math.min(b.due,b.ticketDue);
-    if(owe>0&&p.approved!==false){const u=state.settings.unpaid=state.settings.unpaid||{};u[new Date().toLocaleDateString('sv-SE')+'|'+d(p.phone)]=owe;}
-    if(b.due>0)addAuditLog(`${p.name} ${p.phone} tự thoát phòng, còn nợ ${fmtMoney(b.due)}`);
-    carryOutPlayer(p);
-    state.players=state.players.filter(x=>x.id!==p.id);
-    saveState(); logout();
-  };
+  btn.onclick=()=>window.vtLeave();
   document.body.appendChild(btn);
   setInterval(()=>{btn.style.display=me()?'block':'none';},1000);
 
@@ -11113,6 +11099,114 @@ pzAfter('renderAll',function(){if(guest())setTimeout(renderGuestPublic,0);if(isO
     }
     i.value=Math.round(amount);
   };
+})();
+</script>
+<script>
+/* === Cập nhật: giao dịch, reset, gọi món, thoát phòng === */
+(function(){
+const N=v=>Math.max(0,Number(v)||0),D=v=>String(v||'').replace(/\D/g,''),S=()=>state.settings;
+const orders=()=>S().orders=S().orders||[];
+const isG=()=>session?.role==='guest';
+const me=()=>isG()?state.players.find(p=>!p.left&&D(p.phone)===D(session.phone)&&(!session.roomId||p.roomId===session.roomId)):null;
+const b0=billOf;
+billOf=function(p){const b=b0(p),o=orders().filter(x=>x.pid===p.id);if(!o.length)return b;
+ const un=o.filter(x=>!x.paid).reduce((a,x)=>a+N(x.amount),0),pd=o.reduce((a,x)=>a+N(x.amount),0)-un;
+ const due=Math.max(0,b.ticketDue+b.waterDue+un-b.onlinePaid),paid=b.paid+pd;return Object.assign({},b,{paid,due,total:paid+due});};
+/* Doanh thu = tiền đã thu */
+const sn0=shiftNow;shiftNow=function(){const o=sn0();o.revenue=o.collected;Object.values(o.byRoom).forEach(v=>v.revenue=v.collected);return o;};
+
+/* Giao dịch */
+const rows=()=>{const last=state.shifts?.[0],om=last?.onlineMap||{},at=S().resetAt||0;
+ return [...orders().filter(o=>o.ts>at).map(o=>({k:'o',id:o.id,ts:o.ts,t:o.name+' x'+o.qty+(o.paid?'':' (chưa thu)'),who:o.who,room:o.roomId,amt:o.amount})),
+ ...(state.paymentHistory||[]).filter(x=>x.amount>0).map(x=>({k:'p',id:x.id,ts:x.ts,t:{ticket:'Vé',water:'Nước',booking:'Đặt sân',membership:'Gói TV'}[x.type]||x.type,who:x.customerName,room:x.roomId,amt:x.amount})),
+ ...state.players.filter(p=>N(p.onlinePaidAmt)>N(om[p.id])).map(p=>({k:'q',id:p.id,ts:p.joinedAt||Date.now(),t:'Chuyển khoản QR',who:p.name,room:p.roomId,amt:N(p.onlinePaidAmt)-N(om[p.id])}))].sort((a,b)=>b.ts-a.ts);};
+function lower(p,ts,a){ /* trừ vào ca đã chốt chứa giao dịch */
+ const s=[...(state.shifts||[])].reverse().find(s=>s.ts>=ts);if(!s)return;
+ ['revenue','collected'].forEach(k=>s[k]=Math.max(0,N(s[k])-a));if(s.src)s.src.room=Math.max(0,N(s.src.room)-a);s.net=N(s.collected)-N(s.expenses);
+ if(p?.rep){p.rep.paid-=a;p.rep.total-=a;}}
+const stock=(name,d)=>{const w=state.waterProducts.find(w=>w.name===name);if(w)w.outQty+=d;};
+window.vtDel=function(k,id,forgive){if(guardAdmin())return;const r=rows().find(x=>x.k===k&&x.id===id);if(!r)return;
+ if(!confirm((forgive?'Xóa hẳn (khách không còn nợ)':'Xóa và ghi nợ lại')+': '+r.who+' '+fmtMoney(r.amt)+'?'))return;
+ if(k==='o'){const o=orders().find(x=>x.id===id),p=getPlayer(o.pid);if(o.paid)lower(p,o.ts,o.amount);
+  if(o.paid&&!forgive)o.paid=false;else{stock(o.name,-o.qty);S().orders=orders().filter(x=>x!==o);}}
+ else if(k==='q'){const p=getPlayer(id);p.onlinePaidAmt=N(p.onlinePaidAmt)-r.amt;if(forgive){p.ticketFree=p.ticketPaid=true;p.ticketPaidAmt=0;p.lostPaid=p.lost;}}
+ else{const x=state.paymentHistory.find(x=>x.id===id),p=state.players.find(p=>p.roomId===x.roomId&&p.name===x.customerName);
+  if(p&&x.type==='ticket'){p.ticketPaid=!!forgive;p.ticketFree=!!forgive;p.ticketPaidAmt=0;}
+  if(p&&x.type==='water'){p.waterPaidAmt=Math.max(0,p.waterPaidAmt-x.amount);if(!forgive)p.lostPaid=Math.max(0,p.lostPaid-Math.round(x.amount/(S().waterPrice||1)));}
+  const bk=x.type==='booking'?[state.bookings,'netAmount']:x.type==='membership'?[state.memberships,'totalAmount']:null;
+  const b=bk&&(bk[0]||[]).find(b=>b.customerName===x.customerName&&N(b.paidAmount)>=x.amount);
+  if(b){b.paidAmount-=x.amount;if(forgive)b[bk[1]]=N(b[bk[1]])-x.amount;}
+  lower(p,x.ts,x.amount);state.paymentHistory=state.paymentHistory.filter(y=>y!==x);}
+ addAuditLog('Xóa giao dịch '+r.who+' '+fmtMoney(r.amt));saveState();renderAll();draw();};
+window.vtEdit=function(id){if(guardAdmin())return;const o=orders().find(x=>x.id===id);
+ const name=prompt('Tên món',o.name);if(name===null)return;const q=prompt('Số lượng',o.qty);if(q===null)return;const a=prompt('Số tiền (đ)',o.amount);if(a===null)return;
+ const amt=N(D(a)),qty=N(q)||1;if(o.paid){lower(getPlayer(o.pid),o.ts,o.amount-amt);}
+ stock(o.name,-o.qty);stock(name,qty);Object.assign(o,{name,qty,amount:amt});saveState();renderAll();draw();};
+window.vtPay=function(id){if(guardAdmin())return;orders().find(x=>x.id===id).paid=true;saveState();renderAll();draw();};
+window.vtReset=function(){if(guardAdmin())return;const v=document.getElementById('vtShift').value;
+ if(!confirm('Reset doanh thu? File CSV sao lưu sẽ được tải trước. Không thể hoàn tác.'))return;
+ try{exportCsv();}catch(e){}
+ const sh=state.shifts||[],i=sh.findIndex(s=>s.id===v);
+ if(i>=0){const s=sh[i],from=sh[i+1]?.ts||0;s.revenue=s.collected=s.transfer=s.cashIn=0;s.net=-N(s.expenses);s.byRoom=[];s.src={room:0,roomCollected:0,booking:0,membership:0};
+  state.paymentHistory=state.paymentHistory.filter(x=>!(x.ts>from&&x.ts<=s.ts));}
+ else{const lastTs=v==='all'?0:(sh[0]?.ts||0);state.paymentHistory=state.paymentHistory.filter(x=>x.ts<=lastTs);
+  state.players.forEach(p=>{const b=billOf(p);p.rep={total:b.paid,paid:b.paid,lost:p.lost};});state.shiftCarry={revenue:0,collected:0,lost:0,byRoom:{}};
+  const sum=a=>(a||[]).filter(x=>x.status!=='cancelled').reduce((n,x)=>n+N(x.paidAmount),0);
+  const snap={booking:sum(state.bookings),membership:sum(state.memberships)},onlineMap=Object.fromEntries(state.players.map(p=>[p.id,N(p.onlinePaidAmt)]));
+  if(v!=='all'&&sh[0])Object.assign(sh[0],{snap,onlineMap});
+  else{state.shifts=[{id:uid('sh'),ts:Date.now(),time:'Mốc reset',revenue:0,collected:0,due:0,byRoom:[],snap,onlineMap}];S().resetAt=Date.now();}}
+ addAuditLog('Reset doanh thu');saveState();renderAll();draw();};
+window.vtPrice=function(){if(guardAdmin())return;const r=getRoom(document.getElementById('vtRoom').value);if(!r)return;const v=prompt('Giá vé mới (đ)',r.ticketPrice);if(v===null)return;r.ticketPrice=N(D(v));saveState();renderAll();draw();};
+const items=()=>state.waterProducts.filter(w=>!(S().hidden||{})[w.id]);
+const price=w=>N((S().itemPrices||{})[w.id]??S().waterPrice);
+window.vtItem=function(id){if(guardAdmin())return;let w=state.waterProducts.find(w=>w.id===id);
+ if(!w){const n=prompt('Tên món mới');if(!n)return;w={id:uid('w'),name:n,opening:0,inQty:0,outQty:0,adjQty:0};state.waterProducts.push(w);}
+ const v=prompt('Giá '+w.name+' (đ). Gõ "xóa" để bỏ món',price(w));if(v===null)return;
+ if(/x[oó]a/i.test(v))(S().hidden=S().hidden||{})[w.id]=1;else(S().itemPrices=S().itemPrices||{})[w.id]=N(D(v));saveState();draw();};
+const B=(f,t)=>`<button type="button" onclick="${f}" class="pz-btn-sub px-2 py-1 rounded text-xs m-0.5">${t}</button>`;
+function draw(){const body=document.getElementById('paymentHistoryBody');if(!body||session?.role!=='admin')return;
+ const host=body.closest('table').parentElement;let el=document.getElementById('vtPanel');
+ if(!el){el=document.createElement('div');el.id='vtPanel';el.className='pz-card p-3 space-y-2 text-xs text-white';host.before(el);host.style.display='none';}
+ const all=rows(),sum=l=>fmtMoney(all.filter(r=>dayKeyOf(r.ts).startsWith(dayKeyOf(Date.now()).slice(0,l))).reduce((a,r)=>a+(r.t.includes('chưa thu')?0:r.amt),0));
+ el.innerHTML=`<b>Thống kê giao dịch</b><p>Hôm nay ${sum(10)} · Tháng ${sum(7)} · Năm ${sum(4)}</p>
+ <div style="max-height:320px;overflow:auto">${all.map(r=>`<div class="py-1 border-b border-slate-700">${new Date(r.ts).toLocaleString('vi-VN')} · ${escapeHtmlVt(r.who)} · ${escapeHtmlVt(getRoom(r.room)?.code||'')} · ${escapeHtmlVt(r.t)} · <b>${fmtMoney(r.amt)}</b><br>${B(`vtDel('${r.k}','${r.id}')`,'Xóa, ghi nợ')}${B(`vtDel('${r.k}','${r.id}',1)`,'Xóa hẳn')}${r.k==='o'?B(`vtEdit('${r.id}')`,'Sửa')+(r.t.includes('chưa')?B(`vtPay('${r.id}')`,'Thu'):''):''}</div>`).join('')||'Chưa có giao dịch.'}</div>
+ <div><select id="vtShift" class="text-black"><option value="all">Tất cả</option><option value="open">Ca đang mở</option>${(state.shifts||[]).map(s=>`<option value="${s.id}">Ca ${s.time}</option>`).join('')}</select>${B('vtReset()','Reset doanh thu')}</div>
+ <div><select id="vtRoom" class="text-black">${state.rooms.map(r=>`<option value="${r.id}">${escapeHtmlVt(r.code)}</option>`).join('')}</select>${B('vtPrice()','Sửa giá vé')}</div>
+ <div>Món: ${items().map(w=>B(`vtItem('${w.id}')`,escapeHtmlVt(w.name)+' '+fmtMoney(price(w)))).join('')}${B('vtItem()','+ Thêm món')}</div>`;}
+window.escapeHtmlVt=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const f0=renderFinanceTab;renderFinanceTab=function(){f0.apply(this,arguments);draw();};
+
+/* Khách gọi món */
+const fab=(t,bottom,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.style.cssText=`display:none;position:fixed;right:12px;bottom:calc(${bottom}px + env(safe-area-inset-bottom,0px));z-index:9999;background:#16a34a;color:#fff;font-weight:700;font-size:13px;padding:8px 12px;border-radius:999px`;b.onclick=fn;document.body.appendChild(b);setInterval(()=>b.style.display=me()?'block':'none',1000);};
+const dlg=html=>{const d=document.createElement('div');d.style.cssText='position:fixed;inset:0;z-index:10000;background:#000b;display:flex;align-items:center;justify-content:center;padding:16px';d.innerHTML=`<div style="background:#142238;color:#fff;border-radius:16px;padding:16px;width:100%;max-width:340px;max-height:90%;overflow:auto;text-align:center">${html}<p><button type="button" data-x style="margin-top:10px">Đóng</button></p></div>`;d.querySelector('[data-x]').onclick=()=>d.remove();document.body.appendChild(d);return d;};
+fab('🥤 Gọi nước / vật phẩm',180,()=>{const css='style="width:100%;color:#000;padding:8px;margin:4px 0;border-radius:8px"';
+ const d=dlg(`<b>Gọi tại sân hoặc ghi món đã mua</b><select id="vtI" ${css}>${items().map(w=>`<option value="${w.id}">${escapeHtmlVt(w.name)} - ${fmtMoney(price(w))}</option>`).join('')}<option value="">Món khác (tự điền)</option></select><input id="vtN" ${css} placeholder="Tên món khác"><input id="vtQ" ${css} type="number" min="1" value="1" aria-label="Số lượng"><input id="vtA" ${css} type="number" min="0" placeholder="Số tiền món khác (đ)"><button type="button" id="vtGo" style="background:#16a34a;padding:8px 16px;border-radius:8px">Gửi</button>`);
+ const $=id=>d.querySelector('#'+id);
+ $('vtGo').onclick=async()=>{const id=$('vtI').value,qty=Math.max(1,Math.floor(N($('vtQ').value))),name=id?null:$('vtN').value.trim().slice(0,40),money=N($('vtA').value);
+  if(!id&&(!name||!money))return toast('Nhập tên món và số tiền.','error');$('vtGo').disabled=true;
+  await refreshBeforeGuestWrite();const p=me(),w=state.waterProducts.find(w=>w.id===id);if(!p)return d.remove();
+  if(w)w.outQty+=qty;orders().push({id:uid('od'),ts:Date.now(),pid:p.id,who:p.name,roomId:p.roomId,name:w?w.name:name,qty,amount:w?price(w)*qty:money,paid:false});
+  saveState();renderAll();d.remove();toast('Đã cộng vào hóa đơn.','success');};});
+
+/* Thoát phòng: giữ toàn bộ dữ liệu, chỉ rời hàng chờ */
+window.vtLeave=async function(){await refreshBeforeGuestWrite();const p=me();if(!p)return;
+ if(busyPlayerIds().has(p.id))return toast('Bạn đang trong trận, hãy thoát sau khi trận kết thúc.','error');
+ const due=billOf(p).due;if(!confirm(due?`Bạn còn nợ ${fmtMoney(due)}, khoản này sẽ được ghi lại. Thoát phòng?`:'Thoát phòng?'))return;
+ p.left=true;if(due)addAuditLog(`${p.name} thoát phòng, còn nợ ${fmtMoney(due)}`);saveState();
+ const c=document.createElement('canvas');c.width=600;c.height=600;const g=c.getContext('2d');g.fillStyle='#142238';g.fillRect(0,0,600,600);g.textAlign='center';g.fillStyle='#fff';
+ [['KẾT QUẢ BUỔI CHƠI',80],[p.name,160],['Số trận: '+(p.playedCount||0),250],['Chai thắng: '+(p.won||0)+'  ·  Chai thua: '+(p.lost||0),300],['Còn nợ: '+fmtMoney(due),350],['🎉 Chúc mừng bạn đã hoàn thành',460],['buổi chơi! Hẹn gặp lại 🏓',505]].forEach(([t,y])=>{g.font='bold 28px sans-serif';g.fillText(t,300,y,560);});
+ const u=c.toDataURL(),d=dlg(`<img src="${u}" alt="Kết quả" style="width:100%"><a href="${u}" download="ket-qua.png">Tải ảnh</a>`);
+ d.querySelector('[data-x]').onclick=()=>{d.remove();clearPersistentGuestSession();logout(true);};};
+finishMyXeveSession=window.vtLeave;
+const q0=getSmartQueue;getSmartQueue=function(){const r=q0.apply(this,arguments);return Array.isArray(r)?r.filter(p=>!p.left):r;};
+const back=fn=>async function(){const r=await fn.apply(this,arguments);const p=isG()&&state.players.find(p=>p.left&&D(p.phone)===D(session.phone)&&p.roomId===session.roomId);if(p){p.left=false;saveState();renderAll();}return r;};
+handleGuestLogin=back(handleGuestLogin);submitGuestRequest=back(submitGuestRequest);
+setInterval(()=>{const p=me();if(p&&session.name&&/^Khách \d{4}$/.test(p.name)){p.name=session.name;saveState();renderAll();}},3000);
+
+/* Vuốt xuống để làm mới, giữ đăng nhập */
+let y=null;addEventListener('touchstart',e=>y=scrollY<=0?e.touches[0].clientY:null,{passive:true});
+addEventListener('touchend',async e=>{if(y===null||e.changedTouches[0].clientY-y<130||e.target.closest('input,select,[style*="overflow"],.fixed'))return;y=null;toast('Đang làm mới…','info');if(sbClient)await pullFromSupabase();renderAll();},{passive:true});
+const st=document.createElement('style');st.textContent=`[onclick*="submitGuestRequest('room')"],[onclick*="gSecRegister"],[onclick*="quickJoinFromQrContext"],#gLoginTabJoin,#gSecProfile [onclick*="switchTab('rooms')"]{background:#16a34a!important;color:#fff!important}html{overscroll-behavior-y:contain}`;document.head.appendChild(st);
 })();
 </script>
 </body>
