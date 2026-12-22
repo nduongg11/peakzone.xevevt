@@ -13,18 +13,47 @@
     const response=await fetch(SUPABASE_URL+'/functions/v1/'+PZ_PUSH_FUNCTION,{method:'POST',headers:{'Content-Type':'application/json','apikey':SUPABASE_KEY,'Authorization':'Bearer '+(auth||SUPABASE_KEY)},body:JSON.stringify({...payload,court_code:courtCode()})});
     const result=await response.json().catch(()=>({}));if(!response.ok)throw new Error(result.error||result.message||('HTTP '+response.status));return result;
   }
-  async function pzEnablePush(){
-    if(!('serviceWorker'in navigator)||!('PushManager'in window)||!('Notification'in window)){alert('Thiết bị/trình duyệt chưa hỗ trợ thông báo đẩy.');return;}
-    if(!window.isSecureContext){alert('Thông báo đẩy cần website HTTPS.');return;}if(typeof sbClient==='undefined'||!sbClient){alert('App chưa kết nối Supabase.');return;}
-    try{const permission=await Notification.requestPermission();if(permission!=='granted'){alert('Bạn chưa cấp quyền thông báo cho PeakZone.');return;}
-      const registration=await navigator.serviceWorker.register('/service-worker.js',{scope:'/'});await navigator.serviceWorker.ready;let sub=await registration.pushManager.getSubscription();if(!sub)sub=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64ToBytes(PZ_VAPID_PUBLIC_KEY)});
-      const j=sub.toJSON();
-      const saved=await api({action:'save_subscription',endpoint:j.endpoint,p256dh:j.keys&&j.keys.p256dh,auth:j.keys&&j.keys.auth,player_phone:phone()},SUPABASE_KEY);
-      if(!saved||!saved.ok)throw new Error('Máy chủ chưa xác nhận lưu đăng ký thông báo.');try{localStorage.setItem('pz_push_on',phone());}catch(e){}$('pzGuestPushCard')?.classList.add('hidden');
-      const status=$('pzPushGuestStatus');if(status)status.textContent='✅ Điện thoại này đã đăng ký nhận thông báo từ sân.';alert('Đã bật nhận thông báo từ sân!');
-    }catch(e){console.error('[PeakZone Push subscribe]',e);alert('Chưa đăng ký được: '+(e.message||e));}
+  async function subscribeForRole(role){
+    if(!['guest','admin'].includes(role))throw new Error('Không xác định được quyền thiết bị.');
+    if(role==='guest'&&!isGuest())throw new Error('Chỉ phiên khách mới được đăng ký thiết bị khách.');
+    if(role==='admin'&&(!isAdmin()||!ownerToken()))throw new Error('Cần phiên chủ sân đã xác minh để đăng ký thiết bị quản trị.');
+    if(!('serviceWorker'in navigator)||!('PushManager'in window)||!('Notification'in window))throw new Error('Thiết bị/trình duyệt chưa hỗ trợ thông báo đẩy.');
+    if(!window.isSecureContext)throw new Error('Thông báo đẩy cần website HTTPS.');
+    if(typeof sbClient==='undefined'||!sbClient)throw new Error('App chưa kết nối Supabase.');
+    const permission=await Notification.requestPermission();
+    if(permission!=='granted')throw new Error('Bạn chưa cấp quyền thông báo cho website.');
+    const registration=await navigator.serviceWorker.register('/service-worker.js',{scope:'/'});
+    await navigator.serviceWorker.ready;
+    let sub=await registration.pushManager.getSubscription();
+    if(!sub)sub=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64ToBytes(PZ_VAPID_PUBLIC_KEY)});
+    const j=sub.toJSON();
+    const payload={action:role==='admin'?'register_admin_subscription':'save_subscription',endpoint:j.endpoint,p256dh:j.keys&&j.keys.p256dh,auth:j.keys&&j.keys.auth,player_phone:role==='guest'?phone():''};
+    const saved=await api(payload,role==='admin'?ownerToken():SUPABASE_KEY);
+    if(!saved||!saved.ok)throw new Error('Máy chủ chưa xác nhận lưu đăng ký thông báo.');
+    try{localStorage.setItem(role==='guest'?'pz_push_on':'pz_push_admin_on',role==='guest'?phone():'1');}catch(e){}
+    return registration;
   }
-  window.pzEnablePush=pzEnablePush;window.registerPushNotifications=pzEnablePush;
+  async function pzEnablePush(){
+    try{
+      await subscribeForRole('guest');
+      $('pzGuestPushCard')?.classList.add('hidden');
+      const status=$('pzPushGuestStatus');if(status)status.textContent='✅ Điện thoại này đã đăng ký nhận lời mời ra sân.';
+      alert('Đã bật nhận thông báo từ sân!');
+    }catch(e){console.error('[PeakZone Push guest]',e);alert('Chưa đăng ký được: '+(e.message||e));}
+  }
+  async function pzEnableAdminPush(){
+    try{await subscribeForRole('admin');alert('Đã đăng ký thiết bị chủ sân nhận thông báo đơn gọi món.');}
+    catch(e){console.error('[PeakZone Push admin]',e);alert('Chưa đăng ký được: '+(e.message||e));}
+  }
+  window.pzEnablePush=pzEnablePush;window.registerPushNotifications=pzEnablePush;window.pzEnableAdminPush=pzEnableAdminPush;
+  window.pzNotifyOrderPersisted=async function(orderId){
+    if(!orderId)return;
+    const payload={action:'order_created',order_id:String(orderId)};
+    for(let attempt=0;attempt<3;attempt++){
+      try{await api(payload,SUPABASE_KEY);return;}
+      catch(e){console.warn('[PeakZone Push order notification]',e);if(attempt<2)await new Promise(r=>setTimeout(r,[2500,7000][attempt]));}
+    }
+  };
   function injectGuest(){if(!isGuest())return;const home=$('guestHomeCard');if(!home||$('pzGuestPushCard'))return;let on=false;try{on=window.Notification?.permission==='granted'&&localStorage.getItem('pz_push_on')===String(phone());}catch(e){}if(on)return;const card=document.createElement('section');card.id='pzGuestPushCard';card.className='rounded-2xl border border-cyan-400/30 bg-slate-900/90 p-4 space-y-2';card.innerHTML='<div class="font-extrabold text-white">🔔 Nhận lời mời ra sân</div><p class="text-xs text-slate-300">Bật một lần để nhận lời mời chơi và thông báo từ chủ sân.</p><button type="button" onclick="pzEnablePush()" class="pz-btn-lime px-4 py-2 rounded-xl text-sm font-bold">BẬT THÔNG BÁO</button><p id="pzPushGuestStatus" class="text-xs text-slate-400">Bạn cần cho phép thông báo khi trình duyệt hỏi.</p><p class="text-[11px] text-slate-400">iPhone/iPad: thêm website vào Màn hình chính và mở từ biểu tượng app trước khi bật.</p>';home.insertBefore(card,home.firstChild);}
   async function pzCreatePushSession(email,pin){const r=await fetch(SUPABASE_URL+'/functions/v1/'+PZ_PUSH_FUNCTION,{method:'POST',headers:{'Content-Type':'application/json','apikey':SUPABASE_KEY,'Authorization':'Bearer '+SUPABASE_KEY},body:JSON.stringify({action:'issue_session',court_code:courtCode(),email,pin})});const d=await r.json().catch(()=>({}));if(!r.ok||!d.token)throw new Error(d.error||'Không xác minh được phiên chủ sân.');sessionStorage.setItem('pz_push_owner_session',d.token);return true;}
   window.pzCreatePushSession=pzCreatePushSession;
@@ -36,10 +65,10 @@
   window.pzToggleSchedule=async(id,enabled)=>{try{await api({action:'schedule_toggle',schedule_id:id,enabled});await loadSchedules();}catch(e){alert(e.message);}};
   window.pzDeleteSchedule=async id=>{if(!confirm('Xóa lịch gửi tự động này?'))return;try{await api({action:'schedule_delete',schedule_id:id});await loadSchedules();}catch(e){alert(e.message);}};
   function injectAdmin(){if(!isAdmin())return;const tab=$('tab-settings');if(!tab||$('pzPushAdminPanel'))return;const panel=document.createElement('section');panel.id='pzPushAdminPanel';panel.className='pz-card p-4 sm:p-5 space-y-4 max-w-3xl';panel.innerHTML=`<div><h3 class="font-display font-bold text-white">📢 Thông báo & lời mời ra sân</h3><p class="text-xs text-slate-400 mt-1">Gửi ngay hoặc cài lịch tự động. Chủ sân không phải nhập mã xác minh riêng khi gửi; hệ thống dùng phiên đăng nhập chủ sân.</p></div>
-      <div class="rounded-xl border border-slate-700 p-3 space-y-2"><div class="font-bold text-sm text-white">Gửi thông báo ngay</div><label class="block text-xs text-slate-300">Tiêu đề<input id="pzPushTitle" maxlength="60" class="mt-1 w-full rounded-lg bg-slate-950 border border-slate-700 p-2 text-sm text-white" value="🏸 Rủ bạn ra sân thôi!"></label><label class="block text-xs text-slate-300">Nội dung<textarea id="pzPushBody" maxlength="240" rows="2" class="mt-1 w-full rounded-lg bg-slate-950 border border-slate-700 p-2 text-sm text-white">Hôm nay sân đang chờ bạn! Rủ đồng đội ra sân chơi Pickleball nhé.</textarea></label><button id="pzPushSendBtn" type="button" onclick="pzSendBroadcast()" class="pz-btn-lime px-4 py-2 rounded-lg text-xs font-bold">📢 GỬI THÔNG BÁO NGAY</button></div>
+      <div class="rounded-xl border border-emerald-500/30 p-3 space-y-2"><div class="font-bold text-sm text-white">🔔 Thiết bị chủ sân</div><p class="text-xs text-slate-400">Đăng ký riêng thiết bị quản trị để nhận thông báo khi khách gọi món.</p><button type="button" onclick="pzEnableAdminPush()" class="pz-btn-lime px-4 py-2 rounded-lg text-xs font-bold">BẬT PUSH CHỦ SÂN</button></div><div class="rounded-xl border border-slate-700 p-3 space-y-2"><div class="font-bold text-sm text-white">Gửi thông báo ngay</div><label class="block text-xs text-slate-300">Tiêu đề<input id="pzPushTitle" maxlength="60" class="mt-1 w-full rounded-lg bg-slate-950 border border-slate-700 p-2 text-sm text-white" value="🏸 Rủ bạn ra sân thôi!"></label><label class="block text-xs text-slate-300">Nội dung<textarea id="pzPushBody" maxlength="240" rows="2" class="mt-1 w-full rounded-lg bg-slate-950 border border-slate-700 p-2 text-sm text-white">Hôm nay sân đang chờ bạn! Rủ đồng đội ra sân chơi Pickleball nhé.</textarea></label><button id="pzPushSendBtn" type="button" onclick="pzSendBroadcast()" class="pz-btn-lime px-4 py-2 rounded-lg text-xs font-bold">📢 GỬI THÔNG BÁO NGAY</button></div>
       <div class="rounded-xl border border-cyan-500/30 p-3 space-y-2"><div class="font-bold text-sm text-white">⏰ Lên lịch mời khách tự động</div><p class="text-xs text-slate-400">Hệ thống tự gửi theo giờ mỗi ngày, kể cả khi chủ sân không mở website.</p><label class="block text-xs text-slate-300">Tiêu đề<input id="pzAutoTitle" maxlength="60" value="🏸 Rủ bạn ra sân thôi!" class="mt-1 w-full rounded-lg bg-slate-950 border border-slate-700 p-2 text-sm text-white"></label><label class="block text-xs text-slate-300">Nội dung<textarea id="pzAutoBody" maxlength="240" rows="2" class="mt-1 w-full rounded-lg bg-slate-950 border border-slate-700 p-2 text-sm text-white">Sân đang có không khí rất vui! Bạn ra sân giao lưu Pickleball cùng mọi người nhé.</textarea></label><div class="grid grid-cols-1 sm:grid-cols-2 gap-2"><label class="block text-xs text-slate-300">Giờ gửi<input id="pzAutoTime" type="time" value="07:00" class="mt-1 w-full rounded-lg bg-slate-950 border border-slate-700 p-2 text-sm text-white"></label><label class="block text-xs text-slate-300">Nhóm khách<select id="pzAutoAudience" onchange="document.getElementById('pzAutoPhonesWrap').classList.toggle('hidden',this.value!=='selected')" class="mt-1 w-full rounded-lg bg-slate-950 border border-slate-700 p-2 text-sm text-white"><option value="all">Tất cả khách đã bật thông báo</option><option value="selected">Chọn khách theo số điện thoại</option></select></label></div><label id="pzAutoPhonesWrap" class="hidden block text-xs text-slate-300">Số điện thoại khách (mỗi dòng hoặc cách nhau bằng dấu phẩy)<textarea id="pzAutoPhones" rows="3" placeholder="0912345678" class="mt-1 w-full rounded-lg bg-slate-950 border border-slate-700 p-2 text-sm text-white"></textarea></label><button id="pzAutoSave" type="button" class="pz-btn-lime px-4 py-2 rounded-lg text-xs font-bold">＋ LƯU LỊCH TỰ ĐỘNG</button><p class="text-[11px] text-slate-500">Múi giờ: Việt Nam (Asia/Ho_Chi_Minh). Chỉ thiết bị đã bật nhận thông báo mới nhận được.</p></div><div class="space-y-2"><div class="font-bold text-sm text-white">Lịch gửi đã cài</div><div id="pzScheduleList" class="space-y-2"></div></div>`;
     tab.insertBefore(panel,tab.firstChild);$('pzAutoSave').addEventListener('click',saveSchedule);loadSchedules();}
-  function refresh(){try{injectGuest();injectAdmin();}catch(e){console.warn('[PeakZone Push UI]',e);}}
+  function refresh(){try{injectGuest();injectAdmin();}catch(e){console.warn('[Pickleball Vân Trì Push UI]',e);}}
   document.addEventListener('DOMContentLoaded',()=>{refresh();setTimeout(refresh,700);setTimeout(refresh,1800);});const observer=new MutationObserver(refresh);observer.observe(document.documentElement,{childList:true,subtree:true});
   if(typeof pzAfter==='function'){pzAfter('switchTab',()=>setTimeout(refresh,100));pzAfter('renderAll',()=>setTimeout(refresh,100));}
 })();
