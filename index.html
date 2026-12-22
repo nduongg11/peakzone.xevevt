@@ -12,7 +12,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="assets/css/styles.css?v=font2">
+    <link rel="stylesheet" href="assets/css/styles.css?v=tabs2">
 </head>
 <body class="min-h-screen flex flex-col">
     <div id="pzPoweredByMark" aria-hidden="true" class="fixed top-3 right-4 z-[60] pointer-events-none select-none flex items-center gap-1.5 text-[9px] sm:text-[10px] tracking-[0.12em] text-slate-500/70"><span class="font-medium">POWERED BY</span><span class="font-semibold tracking-[0.16em] text-slate-500/90">THÙY DƯƠNG</span></div>
@@ -931,36 +931,18 @@
                 <section id="tab-crm" class="hidden space-y-5">
                     <div class="pz-card p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3 border-t-2 border-t-[#2dd4bf]/60">
                         <div>
-                            <h2 class="font-display font-extrabold text-lg sm:text-xl text-white">💎 Khách Hàng, Gói Thành Viên &amp; Khuyến Mãi</h2>
-                            <p class="text-xs text-slate-400 mt-0.5">Phân biệt khách vãng lai &amp; thành viên, quản lý gói tháng, theo dõi khách quay lại và mã giảm giá.</p>
+                            <h2 class="font-display font-extrabold text-lg sm:text-xl text-white">💎 Khách Hàng &amp; Khuyến Mãi</h2>
+                            <p class="text-xs text-slate-400 mt-0.5">Theo dõi khách quay lại và mã giảm giá.</p>
                         </div>
                         <div class="flex flex-wrap gap-2">
                             <button type="button" onclick="openPromoModal()" class="pz-btn-sub px-3.5 py-2 rounded-lg text-xs font-bold">🏷️ + Mã giảm giá</button>
-                            <button type="button" onclick="openPlanModal()" class="pz-btn-sub px-3.5 py-2 rounded-lg text-xs font-bold">📦 + Gói tháng</button>
-                            <button type="button" onclick="openMembershipModal()" class="pz-btn-lime px-4 py-2 rounded-lg text-xs">+ Đăng ký thành viên</button>
                         </div>
                     </div>
 
                     <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-                        <div class="pz-card p-4 border-l-4 border-l-[#2dd4bf]"><p class="text-[11px] text-slate-400 uppercase">Thành viên đang hoạt động</p><p id="crmKpiMembers" class="font-display font-extrabold text-2xl text-[#2dd4bf] mt-1">0</p></div>
                         <div class="pz-card p-4 border-l-4 border-l-[#22d3ee]"><p class="text-[11px] text-slate-400 uppercase">Khách quay lại (≥ 2 lần)</p><p id="crmKpiRepeat" class="font-display font-extrabold text-2xl text-[#22d3ee] mt-1">0</p></div>
                         <div class="pz-card p-4 border-l-4 border-l-emerald-400"><p class="text-[11px] text-slate-400 uppercase">Tỷ lệ giữ chân</p><p id="crmKpiRetention" class="font-display font-extrabold text-2xl text-emerald-400 mt-1">0%</p></div>
                         <div class="pz-card p-4 border-l-4 border-l-amber-400"><p class="text-[11px] text-slate-400 uppercase">Mã giảm giá đang bật</p><p id="crmKpiPromos" class="font-display font-extrabold text-2xl text-amber-300 mt-1">0</p></div>
-                    </div>
-
-                    <!-- Member plans -->
-                    <div class="pz-card p-4 sm:p-5 space-y-3">
-                        <h3 class="font-display font-bold text-sm sm:text-base text-white">📦 Các gói thành viên tháng</h3>
-                        <div id="memberPlansGrid" class="grid grid-cols-1 md:grid-cols-3 gap-3"></div>
-                    </div>
-
-                    <!-- Active memberships -->
-                    <div class="pz-card p-4 sm:p-5 space-y-3 overflow-x-auto">
-                        <h3 class="font-display font-bold text-sm sm:text-base text-white">👑 Danh sách khách thành viên</h3>
-                        <table class="w-full text-left border-collapse min-w-[680px]">
-                            <thead><tr class="border-y border-[#40516a] text-[11px] text-slate-400 uppercase"><th class="py-2 px-3">Khách hàng</th><th class="py-2 px-3">Gói</th><th class="py-2 px-3 text-center">Hiệu lực</th><th class="py-2 px-3 text-center">Giờ tặng còn lại</th><th class="py-2 px-3 text-right">Đã thu</th><th class="py-2 px-3 text-center">Trạng thái</th><th class="py-2 px-3 text-right">Thao tác</th></tr></thead>
-                            <tbody id="membershipsTableBody" class="divide-y divide-[#40516a]/70 text-xs"></tbody>
-                        </table>
                     </div>
 
                     <!-- Frequent & Returning Customers -->
@@ -1938,28 +1920,7 @@
 <!-- Styles consolidated in assets/css/styles.css -->
 
 
-<!-- PeakZone Pro: member QR card + staff scan -->
-<!-- Styles consolidated in assets/css/styles.css -->
-<div id="pzMemberQrModal" role="dialog" aria-modal="true">
- <div class="pz-qr-panel text-center space-y-3">
-  <div class="flex justify-between items-center"><h3 class="font-bold text-white">QR thành viên PeakZone</h3><button type="button" onclick="pzCloseMemberQr()" class="text-2xl">×</button></div>
-  <p id="pzMemberQrName" class="text-sm text-slate-300"></p>
-  <img id="pzMemberQrImage" alt="Mã QR thành viên" class="mx-auto w-56 h-56 bg-white rounded-xl p-2">
-  <p class="text-xs text-slate-400">Đưa mã này cho nhân viên quét khi khách đến sân.</p>
-  <button type="button" onclick="pzPrintMemberQr()" class="pz-btn-lime px-4 py-2 rounded-lg font-bold text-sm">In / lưu thẻ QR</button>
- </div>
-</div>
-<div id="pzMemberScanModal" role="dialog" aria-modal="true">
- <div class="pz-qr-panel space-y-3">
-  <div class="flex justify-between items-center"><h3 class="font-bold text-white">Quét QR thành viên</h3><button type="button" onclick="pzStopMemberScan()" class="text-2xl">×</button></div>
-  <video id="pzMemberScanVideo" autoplay playsinline muted class="w-full rounded-xl bg-black max-h-72"></video>
-  <p id="pzMemberScanStatus" class="text-xs text-slate-300">Đang chuẩn bị camera…</p>
-  <p class="text-[11px] text-slate-500">Cần cấp quyền camera và dùng HTTPS hoặc localhost. Nếu thiết bị không hỗ trợ quét QR, có thể nhập mã thành viên thủ công.</p>
-  <input id="pzMemberManualCode" placeholder="Nhập mã thành viên (ID)">
-  <button type="button" onclick="pzCheckinMember(document.getElementById('pzMemberManualCode').value)" class="pz-btn-lime w-full py-2 rounded-lg font-bold">Xác nhận mã</button>
- </div>
-</div>
-<script id="pz-member-qr-script" src="assets/js/10-member-qr.js"></script>
+
 <!-- Styles consolidated in assets/css/styles.css -->
 <script id="pz-tournaments-and-owner-reviews-v1" src="assets/js/11-tournaments-owner-reviews.js"></script>
 
@@ -1980,6 +1941,7 @@
 <script id="pz-fb-caption-random" src="assets/js/15-social-caption.js"></script>
 <script id="pz-venue-membership-public-v1" src="assets/js/16-venue-membership.js"></script>
 <script src="assets/js/18-faceid-login.js?v=1"></script>
+<script src="assets/js/19-guest-tabs.js?v=1"></script>
 <script id="pz-push-notifications-v1" src="assets/js/17-push-notifications.js?v=20261222-4"></script>
 
 </body>
