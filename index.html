@@ -3701,7 +3701,7 @@ table.pz-short #gRankBody tr:nth-child(n+6){display:none}
             const facId = rmObj?.facilityId || state.settings.facilities?.[0]?.id || 'fac_main';
             const sesId = m.sessionId || (rmObj?.sessionLabel ? 'ses_' + m.roomId + '_' + rkDay + '_' + nameKey(rmObj.sessionLabel).slice(2, 18) : 'ses_' + m.roomId + '_' + rkDay);
             const mType = normMatchType(m.matchType);
-            pushLog({ id: 'lm_' + m.id, kind: 'match', matchId: m.id, matchType: mType, roomId: m.roomId, facilityId: facId, sessionId: sesId, sessionLabel: rmObj?.sessionLabel || '', winTeam: w, time: nowTime(), ts: now, winIds: [...winIds], loseIds: [...loseIds], winNames: nm(winIds), loseNames: nm(loseIds), qty: bet, courtName: m.courtName, score: finalScore, match: JSON.parse(JSON.stringify(m)), undone: false, cancelled: false, status: 'completed', day: rkDay, rk: { w: rkW, l: rkL } });
+            pushLog({ id: 'lm_' + m.id, kind: 'match', matchId: m.id, matchType: mType, roomId: m.roomId, facilityId: facId, sessionId: sesId, sessionLabel: rmObj?.sessionLabel || '', winTeam: w, time: nowTime(), ts: now, winIds: [...winIds], loseIds: [...loseIds], winNames: nm(winIds), loseNames: nm(loseIds), qty: bet, courtName: m.courtName, score: finalScore, match: JSON.parse(JSON.stringify(m)), undone: false, cancelled: false, status: 'completed', day: rkDay, rk: { w: rkW, l: rkL }, duprMode: duprUpdateRes.mode, duprDeltas: duprUpdateRes.deltas || {} });
             state.matches = state.matches.filter(x => x.id !== id);
             saveState(); renderAll();
             const room = getRoom(m.roomId);
@@ -5923,13 +5923,15 @@ table.pz-short #gRankBody tr:nth-child(n+6){display:none}
             const upsetBonus = diff <= -0.625 ? 1.5 : 1.0;
 
             let lastDeltaW = 0, lastDeltaL = 0;
+            const deltas = {};
             const today = dayKeyOf(Date.now());
             const tNow = nowTime();
             const gStore = loadGlobalAthletesStore();
 
             const recordHist = (p, newVal, delta, isWin) => {
                 const k = playerKey(p);
-                if (!gStore[k]) syncGlobalAthleteProfile(p);
+                if (!gStore[k]) gStore[k] = syncGlobalAthleteProfile(p);
+                deltas[p.id] = delta;
                 if (gStore[k]) {
                     gStore[k].duprHistory = Array.isArray(gStore[k].duprHistory) ? gStore[k].duprHistory : [];
                     gStore[k].duprHistory.push({
@@ -5972,7 +5974,7 @@ table.pz-short #gRankBody tr:nth-child(n+6){display:none}
             const reason = diff <= -0.625
                 ? 'Đội yếu lội ngược dòng (chênh ≥ 0.625) — thưởng điểm cao'
                 : 'Tính theo kết quả thắng/thua & độ tin cậy (chênh < 0.625)';
-            return { mode, diff: Number(diff.toFixed(3)), deltaW: lastDeltaW, deltaL: lastDeltaL, reason };
+            return { mode, diff: Number(diff.toFixed(3)), deltaW: lastDeltaW, deltaL: lastDeltaL, reason, deltas };
         }
         function updateRoomSmartConfig() {
             if (guardAdmin()) return;
@@ -8510,12 +8512,10 @@ function renderGuestHomeCard() {
     const todayHup = myTodayLogs.filter(l => (l.winIds || []).includes(myAthlete.id)).reduce((a,l) => a + num(l.qty), 0);
     const todayNop = myTodayLogs.filter(l => (l.loseIds || []).includes(myAthlete.id)).reduce((a,l) => a + num(l.qty), 0);
     let todayRating = { singles: 0, doubles: 0 };
-    if (myAthlete) {
-        try {
-            const g = loadGlobalAthletesStore()[playerKey(myAthlete)] || {};
-            (g.duprHistory || []).filter(h => h.day === todayKey).forEach(h => { if (h.mode === 'singles' || h.mode === 'doubles') todayRating[h.mode] += num(h.delta); });
-        } catch (e) {}
-    }
+    // Cộng từ nhật ký trận (đồng bộ giữa các máy), không dùng lịch sử lưu riêng trên từng máy
+    myTodayLogs.forEach(l => {
+        if (l.duprMode === 'singles' || l.duprMode === 'doubles') todayRating[l.duprMode] += Number(l.duprDeltas?.[myAthlete.id]) || 0;
+    });
 
     // Tạo hoặc lấy container
     let box = document.getElementById('guestHomeCard');
