@@ -2660,9 +2660,16 @@ table.pz-short #gRankBody tr:nth-child(n+6){display:none}
                     if (error) throw error;
                     const outcome = Array.isArray(result) ? result[0] : result;
                     if (outcome && outcome.ok) {
+                        const previousSyncedState = lastSyncedState;
                         remoteRevision = Number(outcome.revision || remoteRevision + 1);
                         lastRemoteStamp = outcome.updated_at || new Date().toISOString();
                         lastSyncedState = structuredClone(localSnapshot);
+                        // Chỉ kích hoạt sau khi RPC xác nhận snapshot đã được lưu; order_id là khóa idempotency phía server.
+                        if (previousSyncedState && session?.role === 'guest' && typeof window.pzNotifyOrderPersisted === 'function') {
+                            const priorIds = new Set(((previousSyncedState.settings || {}).orders || []).map(o => String(o.id)));
+                            const newOrders = (((localSnapshot.settings || {}).orders || []).filter(o => !priorIds.has(String(o.id))));
+                            newOrders.forEach(o => window.pzNotifyOrderPersisted(o.id));
+                        }
                         if (ver === saveVer) dirty = false;
                         if (typeof flushGuestOutbox === 'function') flushGuestOutbox();
                         setSyncBadge(true);
@@ -3481,14 +3488,81 @@ table.pz-short #gRankBody tr:nth-child(n+6){display:none}
             try { if (typeof renderFinanceTab === 'function') renderFinanceTab(); } catch (e) {}
             toast(`Đã kick ${p.name} khỏi phòng.`, 'success');
         }
-        // Xóa một dòng trong sổ thanh toán (vd: ghi nhầm giao dịch).
+        // Tính lại số đã thu từ sổ giao dịch nguồn; không đặt các khoản đã thu về 0 theo từng giao dịch.
+        function canRecalcPlayerPaymentSources(playerId, verifyCurrent = true) {
+            const p = (state.players || []).find(x => String(x.id) === String(playerId));
+            const allHistory = state.paymentHistory || [];
+            if (!p || allHistory.length >= 2000) return false;
+            const legacyAmbiguous = allHistory.some(x => !x.playerId && x.roomId === p.roomId && x.customerName === p.name && ['ticket','water','refund'].includes(x.type));
+            const linked = allHistory.filter(x => String(x.playerId || '') === String(playerId));
+            const unknownWaterQty = linked.some(x => num(x.waterAmount) > 0 && !Number.isFinite(Number(x.waterQty)));
+            const hasTicketSource = linked.some(x => num(x.ticketAmount) !== 0 || x.type === 'ticket' || x.type === 'refund');
+            if (legacyAmbiguous || unknownWaterQty || (p.ticketPaid && !p.ticketFree && num(p.ticketPaidAmt) === 0 && !hasTicketSource)) return false;
+            if (verifyCurrent) {
+                const ticketNow = linked.reduce((sum, x) => sum + num(x.ticketAmount), 0);
+                const waterNow = linked.reduce((sum, x) => sum + num(x.waterAmount), 0);
+                if (Math.abs(num(p.ticketPaidAmt) - ticketNow) > 1 || Math.abs(num(p.waterPaidAmt) - waterNow) > 1) return false;
+            }
+            return true;
+        }
+        function recalcPlayerPaymentSources(playerId) {
+            const p = (state.players || []).find(x => String(x.id) === String(playerId));
+            if (!p || !canRecalcPlayerPaymentSources(playerId, false)) return false;
+            const allHistory = state.paymentHistory || [];
+            const linked = allHistory.filter(x => String(x.playerId || '') === String(playerId));
+            const ticket = linked.reduce((sum, x) => sum + num(x.ticketAmount), 0);
+            const water = linked.reduce((sum, x) => sum + num(x.waterAmount), 0);
+            const waterQty = linked.reduce((sum, x) => sum + Math.max(0, Math.floor(num(x.waterQty))), 0);
+            p.ticketPaidAmt = Math.max(0, ticket);
+            p.waterPaidAmt = Math.max(0, water);
+            p.lostPaid = Math.min(Math.max(0, Math.floor(num(p.lost))), waterQty);
+            p.ticketPaid = p.ticketFree ? true : p.ticketPaidAmt > 0;
+            // lostPaid là số lượng chai đã ghi nhận ở nghiệp vụ bán nước; không suy diễn lại từ tiền.
+            return true;
+        }
+        window.pzRecalcPlayerPaymentSources = recalcPlayerPaymentSources;
+        window.pzCanRecalcPlayerPaymentSources = canRecalcPlayerPaymentSources;
+        // Chỉ sửa được khi đã có phân bổ nguồn rõ ràng; giao dịch cũ mơ hồ phải được giữ nguyên.
+        function applyPaymentRecordAmount(rec, nextAmount) {
+            const p = (state.players || []).find(x => String(x.id) === String(rec.playerId || ''));
+            if (!p) return false;
+            if (!canRecalcPlayerPaymentSources(rec.playerId, true)) return false;
+            const oldParts = num(rec.ticketAmount) + num(rec.waterAmount);
+            if (oldParts <= 0 || Math.abs(oldParts - num(rec.amount)) > 1) return false;
+            const next = Math.max(0, num(nextAmount));
+            const ratio = next / oldParts;
+            const nextWaterQty = num(rec.waterQty) * ratio;
+            if (num(rec.waterAmount) > 0 && Math.abs(nextWaterQty - Math.round(nextWaterQty)) > 1e-8) return false;
+            rec.ticketAmount = num(rec.ticketAmount) * ratio;
+            rec.waterAmount = num(rec.waterAmount) * ratio;
+            if (num(rec.waterAmount) > 0) rec.waterQty = Math.round(nextWaterQty);
+            rec.amount = next;
+            recalcPlayerPaymentSources(p.id);
+            return true;
+        }
+        function editPaymentRecord(id) {
+            if (guardAdmin()) return;
+            const rec = (state.paymentHistory || []).find(x => x.id === id); if (!rec) return;
+            if (!rec.playerId) return toast('Giao dịch cũ chưa liên kết ID khách nên không thể sửa an toàn. Hãy giữ nguyên và đối soát thủ công.', 'error');
+            if (!canRecalcPlayerPaymentSources(rec.playerId, true)) return toast('Không thể tính lại an toàn do sổ giao dịch bị giới hạn hoặc còn giao dịch legacy chưa liên kết. Hãy đối soát trước.', 'error');
+            const raw = prompt('Nhập số tiền mới (đ):', String(rec.amount)); if (raw === null) return;
+            const next = Number(String(raw).replace(/[^0-9.-]/g, ''));
+            if (!Number.isFinite(next) || next < 0) return toast('Số tiền không hợp lệ.', 'error');
+            if (!applyPaymentRecordAmount(rec, next)) return toast('Không tìm thấy hồ sơ khách liên kết.', 'error');
+            addAuditLog(`Sửa giao dịch ${rec.customerName}: ${fmtMoney(rec.amount)} (giá trị mới)`);
+            saveState(); renderAll(); renderFinanceTab(); toast('Đã cập nhật giao dịch và công nợ.', 'success');
+        }
         function deletePaymentRecord(id) {
             if (guardAdmin()) return;
             const rec = (state.paymentHistory || []).find(x => x.id === id); if (!rec) return;
-            if (!confirm(`Xóa giao dịch "${rec.customerName}" ${fmtMoney(rec.amount)} (${rec.date} ${rec.time})?\nChỉ xóa dòng trong sổ thanh toán, không đổi trạng thái đã thu/nợ của khách. Không thể hoàn tác.`)) return;
+            if (!rec.playerId) return toast('Giao dịch cũ chưa liên kết ID khách nên không thể xóa an toàn. Hãy giữ nguyên và đối soát thủ công.', 'error');
+            if (!canRecalcPlayerPaymentSources(rec.playerId)) return toast('Không thể tính lại an toàn do sổ giao dịch bị giới hạn hoặc còn giao dịch legacy chưa liên kết. Hãy đối soát trước.', 'error');
+            if (!confirm(`Xóa giao dịch "${rec.customerName}" ${fmtMoney(rec.amount)} (${rec.date} ${rec.time})? Công nợ khách sẽ được tính lại.`)) return;
+            const playerId = rec.playerId;
             state.paymentHistory = state.paymentHistory.filter(x => x.id !== id);
-            addAuditLog(`Xóa giao dịch ${rec.customerName} ${fmtMoney(rec.amount)}`);
-            saveState(); renderFinanceTab(); toast('Đã xóa giao dịch.', 'success');
+            recalcPlayerPaymentSources(playerId);
+            addAuditLog(`Xóa giao dịch ${rec.customerName} ${fmtMoney(rec.amount)}; đã hoàn lại trạng thái công nợ liên kết`);
+            saveState(); renderAll(); renderFinanceTab(); toast('Đã xóa giao dịch và cập nhật công nợ.', 'success');
         }
 
         function deleteRoom(id) {
@@ -7031,6 +7105,11 @@ table.pz-short #gRankBody tr:nth-child(n+6){display:none}
                 type: entry.type || 'ticket',
                 customerName: String(entry.customerName || 'Khách').slice(0, 60),
                 roomId: entry.roomId || '',
+                playerId: entry.playerId || '',
+                ticketAmount: num(entry.ticketAmount, 0),
+                waterAmount: num(entry.waterAmount, 0),
+                waterQty: Math.max(0, Math.floor(num(entry.waterQty, 0))),
+                waterUnitPrice: Math.max(0, num(entry.waterUnitPrice, 0)),
                 courtName: entry.courtName || '',
                 amount: num(entry.amount, 0),
                 method: entry.method || 'vietqr',
@@ -7053,6 +7132,8 @@ table.pz-short #gRankBody tr:nth-child(n+6){display:none}
                     type: p.ticketPaid ? 'ticket' : 'refund',
                     customerName: p.name,
                     roomId: p.roomId,
+                    playerId: p.id,
+                    ticketAmount: p.ticketPaid ? ticketAmt : -ticketAmt,
                     courtName: getRoom(p.roomId)?.courtName || '',
                     amount: p.ticketPaid ? ticketAmt : -ticketAmt,
                     note: p.ticketPaid ? 'Thu tiền vé xé vé' : 'Hoàn tiền vé xé vé'
@@ -7071,6 +7152,10 @@ table.pz-short #gRankBody tr:nth-child(n+6){display:none}
                     type: 'water',
                     customerName: p.name,
                     roomId: p.roomId,
+                    playerId: p.id,
+                    waterAmount: b.waterDue,
+                    waterQty: b.debtQty,
+                    waterUnitPrice: state.settings.waterPrice,
                     courtName: getRoom(p.roomId)?.courtName || '',
                     amount: b.waterDue,
                     note: `Thu tiền nước (${b.debtQty} chai)`
@@ -7089,6 +7174,11 @@ table.pz-short #gRankBody tr:nth-child(n+6){display:none}
                     type: b.ticketDue > 0 ? 'ticket' : 'water',
                     customerName: p.name,
                     roomId: p.roomId,
+                    playerId: p.id,
+                    ticketAmount: b.ticketDue,
+                    waterAmount: b.waterDue,
+                    waterQty: b.debtQty,
+                    waterUnitPrice: state.settings.waterPrice,
                     courtName: getRoom(p.roomId)?.courtName || '',
                     amount: b.due,
                     note: `Thu đủ hóa đơn (vé ${fmtMoney(b.ticketDue)} + nước ${fmtMoney(b.waterDue)})`
@@ -7564,7 +7654,7 @@ table.pz-short #gRankBody tr:nth-child(n+6){display:none}
                 <td class="py-2 px-3 text-slate-300">${esc(p.courtName || (p.roomId ? (getRoom(p.roomId)?.code || '') : '—'))}</td>
                 <td class="py-2 px-3 text-slate-400">${esc(p.staffName)}</td>
                 <td class="py-2 px-3 text-right font-mono font-bold ${p.amount >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${fmtMoney(p.amount)}</td>
-                <td class="py-2 px-3 text-right"><button onclick="deletePaymentRecord('${esc(p.id)}')" class="text-rose-400 hover:underline font-bold">Xóa</button></td>
+                <td class="py-2 px-3 text-right whitespace-nowrap"><button onclick="editPaymentRecord('${esc(p.id)}')" class="text-cyan-300 hover:underline font-bold mr-2">Sửa</button><button onclick="deletePaymentRecord('${esc(p.id)}')" class="text-rose-400 hover:underline font-bold">Xóa</button></td>
             </tr>`).join('') || '<tr><td colspan="7" class="py-5 text-center text-slate-500">Chưa có lịch sử thanh toán.</td></tr>';
         }
 
@@ -11130,13 +11220,20 @@ window.vtDel=function(k,id,forgive){if(guardAdmin())return;const r=rows().find(x
  if(k==='o'){const o=orders().find(x=>x.id===id),p=getPlayer(o.pid);if(o.paid)lower(p,o.ts,o.amount);
   if(o.paid&&!forgive)o.paid=false;else{stock(o.name,-o.qty);S().orders=orders().filter(x=>x!==o);}}
  else if(k==='q'){const p=getPlayer(id);p.onlinePaidAmt=N(p.onlinePaidAmt)-r.amt;if(forgive){p.ticketFree=p.ticketPaid=true;p.ticketPaidAmt=0;p.lostPaid=p.lost;}}
- else{const x=state.paymentHistory.find(x=>x.id===id),p=state.players.find(p=>p.roomId===x.roomId&&p.name===x.customerName);
-  if(p&&x.type==='ticket'){p.ticketPaid=!!forgive;p.ticketFree=!!forgive;p.ticketPaidAmt=0;}
-  if(p&&x.type==='water'){p.waterPaidAmt=Math.max(0,p.waterPaidAmt-x.amount);if(!forgive)p.lostPaid=Math.max(0,p.lostPaid-Math.round(x.amount/(S().waterPrice||1)));}
+ else{const x=state.paymentHistory.find(x=>x.id===id);if(!x)return;
+  const linkedPlayers=state.players.filter(p=>String(p.id)===String(x.playerId||''));
+  const legacyMatches=(state.players||[]).filter(p=>p.roomId===x.roomId&&p.name===x.customerName);
+  const p=linkedPlayers[0]||(legacyMatches.length===1?legacyMatches[0]:null);
+  if(['ticket','water','refund'].includes(x.type)&&(!x.playerId||!p)){toast('Giao dịch cũ thiếu ID khách. Không xóa để tránh trừ nhầm công nợ; cần đối soát và liên kết thủ công trước.', 'error');return;}
+  if(['ticket','water','refund'].includes(x.type)&&(!window.pzCanRecalcPlayerPaymentSources||!window.pzCanRecalcPlayerPaymentSources(p.id, true))){toast('Không thể tính lại an toàn do còn giao dịch legacy chưa liên kết hoặc sổ giao dịch bị giới hạn. Hãy đối soát trước.', 'error');return;}
   const bk=x.type==='booking'?[state.bookings,'netAmount']:x.type==='membership'?[state.memberships,'totalAmount']:null;
-  const b=bk&&(bk[0]||[]).find(b=>b.customerName===x.customerName&&N(b.paidAmount)>=x.amount);
-  if(b){b.paidAmount-=x.amount;if(forgive)b[bk[1]]=N(b[bk[1]])-x.amount;}
-  lower(p,x.ts,x.amount);state.paymentHistory=state.paymentHistory.filter(y=>y!==x);}
+  const bookingMatches=bk?(bk[0]||[]).filter(b=>b.customerName===x.customerName&&N(b.paidAmount)>=x.amount):[];
+  if(bk&&bookingMatches.length!==1){toast('Không xác định duy nhất khoản đặt sân/gói thành viên liên quan. Giao dịch được giữ nguyên để đối soát.', 'error');return;}
+  if(bk&&bookingMatches.length===1){const b=bookingMatches[0];b.paidAmount=Math.max(0,N(b.paidAmount)-x.amount);if(forgive)b[bk[1]]=Math.max(b.paidAmount,N(b[bk[1]])-x.amount);}
+  state.paymentHistory=state.paymentHistory.filter(y=>y!==x);
+  if(p&&x.playerId){if(typeof window.pzRecalcPlayerPaymentSources==='function')window.pzRecalcPlayerPaymentSources(p.id);}
+  else if(p){toast('Giao dịch legacy đã được gỡ khỏi lịch sử; số dư hồ sơ không tự thay đổi vì không có ID nguồn.', 'info');}
+  lower(p,x.ts,x.amount);}
  addAuditLog('Xóa giao dịch '+r.who+' '+fmtMoney(r.amt));saveState();renderAll();draw();};
 window.vtEdit=function(id){if(guardAdmin())return;const o=orders().find(x=>x.id===id);
  const name=prompt('Tên món',o.name);if(name===null)return;const q=prompt('Số lượng',o.qty);if(q===null)return;const a=prompt('Số tiền (đ)',o.amount);if(a===null)return;
@@ -11468,6 +11565,241 @@ const st=document.createElement('style');st.textContent=`[onclick*="submitGuestR
   };
 })();
 </script>
+<script id="pz-owner-alerts">
+(function () {
+const isOwner = () => session?.role === 'admin';
+const n = v => Number(v) || 0;
+const h = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const room = id => getRoom(id)?.code || '';
+
+/* ===== CÁC KHOẢN THU: sửa ở đây là sửa dữ liệu gốc ===== */
+const OTHER = 'Khoản khác';
+const adj = p => p.revAdj || (p.revAdj = { t: 0, w: 0, due: 0 });
+const bill0 = billOf;
+billOf = function (p) {
+  const b = bill0(p), a = p.revAdj;
+  if (!a) return b;
+  const paid = Math.max(0, b.paid + n(a.t) + n(a.w)), due = Math.max(0, b.due + n(a.due));
+  return Object.assign({}, b, { paid, due, total: paid + due });
+};
+const hist = () => state.paymentHistory || (state.paymentHistory = []);
+function items() {
+  const S = state.settings, list = [];
+  const add = (key, label, amt, ts) => { if (amt > 0) list.push({ key, label, amt, ts: n(ts) }); };
+  state.players.filter(p => p.approved !== false).forEach(p => {
+    const od = (S.orders || []).filter(o => o.pid === p.id && o.paid);
+    const water = n(p.waterPaidAmt) + n(p.revAdj?.w), online = Math.max(0, n(p.onlinePaidAmt));
+    add('t:' + p.id, 'Vé: ' + p.name, billOf(p).paid - water - online - od.reduce((s, o) => s + n(o.amount), 0), p.joinedAt);
+    add('w:' + p.id, 'Nước: ' + p.name, water, p.joinedAt);
+    add('q:' + p.id, 'Chuyển khoản QR: ' + p.name, online, p.joinedAt);
+    od.forEach(o => add('o:' + o.id, o.name + ' x' + o.qty + ': ' + o.who, n(o.amount), o.ts));
+  });
+  (state.bookings || []).filter(b => b.status !== 'cancelled').forEach(b => add('b:' + b.id, 'Đặt sân: ' + b.customerName, n(b.paidAmount), b.createdAt));
+  (state.memberships || []).forEach(m => add('m:' + m.id, 'Gói thành viên: ' + m.customerName, n(m.paidAmount), m.createdAt));
+  hist().filter(x => x.type === OTHER).forEach(x => add('x:' + x.id, x.note || OTHER, n(x.amount), x.ts));
+  return list;
+}
+/* Cập nhật lịch sử thu (mục Tài chính) */
+function fixHistory(type, name, roomId, diff) {
+  const match = hist().filter(x => x.type === type && x.customerName === name && (!roomId || x.roomId === roomId));
+  const ts = match[0]?.ts;
+  if (diff > 0) { if (match[0]) match[0].amount = n(match[0].amount) + diff; else if (hist().length) recordPayment({ type, customerName: name, roomId, amount: diff }); }
+  else {
+    let left = -diff;
+    match.forEach(x => { const cut = Math.min(left, n(x.amount)); x.amount -= cut; left -= cut; });
+    state.paymentHistory = hist().filter(x => n(x.amount) > 0);
+  }
+  return ts;
+}
+/* Khoản đã nằm trong ca đã chốt thì sửa luôn ca đó */
+function fixShift(ts, diff, p, key) {
+  const last = state.shifts?.[0];
+  if (!last || !ts || ts > last.ts) return;
+  const s = [...state.shifts].reverse().find(x => x.ts >= ts);
+  s.revenue = Math.max(0, n(s.revenue) + diff); s.collected = Math.max(0, n(s.collected) + diff); s.net = s.collected - n(s.expenses);
+  if (p?.rep) { p.rep.paid += diff; p.rep.total += diff; }
+  if (p && key === 'q' && last.onlineMap) last.onlineMap[p.id] = Math.max(0, n(last.onlineMap[p.id]) + diff);
+  if (key === 'b' && last.snap) last.snap.booking = n(last.snap.booking) + diff;
+  if (key === 'm' && last.snap) last.snap.membership = n(last.snap.membership) + diff;
+}
+function apply(item, amount, keepDebt) {
+  const [k, id] = [item.key[0], item.key.slice(2)], diff = amount - item.amt;
+  if (!diff) return;
+  if (k === 'x') {
+    const x = hist().find(x => x.id === id);
+    const c = state.shiftCarry || (state.shiftCarry = { revenue: 0, collected: 0, lost: 0, byRoom: {} });
+    if (!state.shifts?.[0] || x.ts > state.shifts[0].ts) { c.revenue += diff; c.collected += diff; } else fixShift(x.ts, diff);
+    x.amount = amount; state.paymentHistory = hist().filter(x => n(x.amount) > 0);
+  } else if (k === 'b' || k === 'm') {
+    const b = (k === 'b' ? state.bookings : state.memberships).find(x => x.id === id), total = k === 'b' ? 'netAmount' : 'totalAmount';
+    b.paidAmount = amount;
+    if (diff < 0 && !keepDebt) b[total] = Math.max(amount, n(b[total]) + diff);
+    if (diff > 0) b[total] = Math.max(amount, n(b[total]));
+    fixHistory(k === 'b' ? 'booking' : 'membership', b.customerName, '', diff);
+    fixShift(n(b.createdAt), diff, null, k);
+  } else {
+    const o = k === 'o' ? state.settings.orders.find(x => x.id === id) : null;
+    const p = getPlayer(o ? o.pid : id);
+    const before = billOf(p).due, want = diff > 0 ? Math.max(0, before - diff) : before + (keepDebt ? -diff : 0);
+    let ts = o ? o.ts : n(p.joinedAt);
+    if (o) o.amount = amount;
+    else if (k === 'q') p.onlinePaidAmt = amount;
+    else { adj(p)[k] += diff; ts = fixHistory(k === 't' ? 'ticket' : 'water', p.name, p.roomId, diff) || ts; }
+    adj(p).due += want - billOf(p).due;
+    fixShift(ts, diff, p, k);
+  }
+}
+function addOther(label, amount) {
+  recordPayment({ type: OTHER, customerName: label, amount, note: label });
+  const c = state.shiftCarry || (state.shiftCarry = { revenue: 0, collected: 0, lost: 0, byRoom: {} });
+  c.revenue += amount; c.collected += amount;
+}
+function edit(action, key) {
+  if (!isOwner()) return;
+  if (action === 'paid') {
+    const p = getPlayer(key), due = Math.min(n(p.revAdj?.due), billOf(p).due);
+    if (!due || !confirm(`Đã thu ${fmtMoney(due)} của ${p.name}?`)) return;
+    adj(p).t += due; adj(p).due -= due;
+    if (hist().length) recordPayment({ type: 'ticket', customerName: p.name, roomId: p.roomId, amount: due });
+  } else {
+    const cur = items().find(x => x.key === key);
+    if (action !== 'add' && !cur) return;
+    let label = cur?.label, amount = 0;
+    if (action === 'add') { label = prompt('Nội dung khoản thu')?.trim().slice(0, 60); if (!label) return; }
+    if (action === 'del') { if (!confirm(`Xóa "${label}" ${fmtMoney(cur.amt)}?`)) return; }
+    else {
+      const raw = prompt('Số tiền (đ)', cur?.amt || ''); if (raw === null) return;
+      amount = Number(raw.replace(/\D/g, ''));
+    }
+    if (action === 'add') { if (!amount) return; addOther(label, amount); }
+    else {
+      const debt = amount < cur.amt && key[0] !== 'x' && confirm(`Ghi ${fmtMoney(cur.amt - amount)} thành nợ của khách?\nOK: khách còn nợ. Hủy: không tính nợ.`);
+      apply(cur, amount, debt);
+    }
+    addAuditLog(`Chỉnh khoản thu: ${label} → ${fmtMoney(amount)}`);
+  }
+  saveState(); renderAll();
+}
+function drawRevenue() {
+  const total = document.getElementById('dashRevenue');
+  if (!total || !isOwner()) { document.getElementById('revPanel')?.remove(); return; }
+  const list = items();
+  total.textContent = fmtMoney(list.reduce((s, x) => s + x.amt, 0));
+  let box = document.getElementById('revPanel');
+  if (!box) {
+    box = document.createElement('div'); box.id = 'revPanel'; box.className = 'pz-card p-4 text-sm text-white';
+    total.closest('.pz-card').parentElement.after(box);
+    box.addEventListener('click', e => { const b = e.target.closest('button[data-a]'); if (b) edit(b.dataset.a, b.dataset.k); });
+  }
+  const btn = (a, k, t) => `<button type="button" data-a="${a}" data-k="${h(k)}" class="pz-btn-sub px-2 py-1 rounded text-xs">${t}</button>`;
+  const row = (label, amt, buttons) => `<div class="flex items-center gap-2 py-1.5 border-b border-slate-700"><span style="flex:1;min-width:0;overflow-wrap:anywhere">${h(label)}</span><b>${fmtMoney(amt)}</b>${buttons}</div>`;
+  const debts = state.players.filter(p => n(p.revAdj?.due) > 0 && billOf(p).due > 0).map(p => row('Còn nợ (do chỉnh sửa): ' + p.name, Math.min(p.revAdj.due, billOf(p).due), btn('paid', p.id, 'Đã thu'))).join('');
+  box.innerHTML = `<div class="flex justify-between items-center gap-2 mb-2"><b>Các khoản thu (${list.length})</b>${btn('add', '', '+ Thêm khoản thu')}</div><div style="max-height:320px;overflow:auto">${debts}${list.map(x => row(x.label, x.amt, btn('edit', x.key, 'Sửa') + btn('del', x.key, 'Xóa'))).join('') || '<p class="text-slate-400">Chưa có khoản thu.</p>'}</div>`;
+}
+/* Tài chính: tính cả món đã thu, giống Tổng quan */
+const fin0 = renderFinanceTab;
+renderFinanceTab = function () {
+  fin0.apply(this, arguments);
+  if (!hist().length) return;
+  const mode = document.getElementById('finMode')?.value || 'month';
+  const id = { day: 'finDayFilter', month: 'finMonthFilter', year: 'finYearFilter' }[mode];
+  const period = id ? document.getElementById(id)?.value || '' : '';
+  const extra = (state.settings.orders || []).filter(o => o.paid && dayKeyOf(o.ts).startsWith(period)).reduce((s, o) => s + n(o.amount), 0);
+  const num0 = i => Number(document.getElementById(i).textContent.replace(/[^\d-]/g, '')) || 0;
+  const rev = num0('finKpiRev') + extra;
+  document.getElementById('finKpiRev').textContent = fmtMoney(rev);
+  document.getElementById('finKpiProfit').textContent = fmtMoney(rev - num0('finKpiExp'));
+};
+
+/* ===== CHUÔNG, LOA ĐỌC, THÔNG BÁO ===== */
+let ctx;
+function unlock() { try { ctx = ctx || new (window.AudioContext || window.webkitAudioContext)(); ctx.resume(); } catch (e) {} }
+addEventListener('pointerdown', unlock);
+function ring() {
+  unlock(); if (!ctx) return;
+  [0, .25, .5].forEach((t, i) => {
+    const o = ctx.createOscillator(), g = ctx.createGain(); o.connect(g); g.connect(ctx.destination);
+    o.frequency.value = i === 1 ? 1175 : 880; g.gain.value = .35;
+    o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + .18);
+  });
+}
+function speak(text) {
+  if (!window.speechSynthesis) return;
+  setTimeout(() => { const u = new SpeechSynthesisUtterance(text); u.lang = 'vi-VN'; speechSynthesis.speak(u); }, 800);
+}
+async function notify(text) {
+  toast('🔔 ' + text, 'success');
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  const opt = { body: text, tag: 'pz-' + Date.now(), vibrate: [200, 100, 200] };
+  try {
+    const reg = await navigator.serviceWorker?.getRegistration();
+    if (reg) await reg.showNotification('Thông báo sân', opt); else new Notification('Thông báo sân', opt);
+  } catch (e) {}
+}
+
+/* ===== PHÁT HIỆN VIỆC MỚI CỦA KHÁCH ===== */
+function snapshot() {
+  const m = {}, S = state.settings;
+  (state.players || []).forEach(p => m['p:' + p.id] = [p.left ? 1 : 0, p.name, p.roomId]);
+  (S.orders || []).forEach(o => m['o:' + o.id] = [1, `${o.who} gọi ${o.qty} ${o.name}`, o.roomId]);
+  (state.guestRequests || []).filter(r => r.status === 'new').forEach(r => m['r:' + r.id] = [1, r.type === 'court' ? `${r.name || r.phone} đặt ${r.courtName || 'sân'} ngày ${r.date}, ${r.start} đến ${r.end}` : `${r.name || r.phone} xin vào phòng`, '']);
+  (state.matches || []).forEach(x => {
+    if (x.score) m['s:' + x.id] = [1, `${x.courtName} báo tỉ số ${x.score.a} - ${x.score.b}`, x.roomId];
+    if (x.guestFinishRequestedAt) m['f:' + x.id] = [1, `${x.courtName} yêu cầu kết thúc trận`, x.roomId];
+  });
+  return m;
+}
+let seen = null, seenKey = '';
+const store = () => { try { localStorage.setItem(seenKey, JSON.stringify(seen)); } catch (e) {} };
+function load() {
+  const k = 'pz_seen_' + courtKey();
+  if (k === seenKey) return;
+  seenKey = k; try { seen = JSON.parse(localStorage.getItem(k)); } catch (e) { seen = null; }
+}
+function scan(silent) {
+  if (!isOwner() || (sbClient && !remoteReady)) return;
+  load();
+  const now = snapshot(), msgs = [];
+  if (seen && !silent) Object.entries(now).forEach(([k, [v, text, rid]]) => {
+    const old = seen[k], at = room(rid) ? ' (phòng ' + room(rid) + ')' : '';
+    if (k[0] === 'p') {
+      if (!old && !v) msgs.push(text + ' vào phòng' + at);
+      else if (old && old[0] !== v) msgs.push(text + (v ? ' thoát phòng' : ' vào lại phòng') + at);
+    } else if (!old) msgs.push(text + at);
+  });
+  seen = Object.assign(seen || {}, now); store();
+  if (!msgs.length) return;
+  ring();
+  msgs.slice(0, 4).forEach(t => { notify(t); speak(t); });
+  if (msgs.length > 4) notify(`Còn ${msgs.length - 4} thông báo khác`);
+}
+/* Việc chủ sân tự làm trên máy này thì không báo */
+const save0 = saveState; saveState = function () { save0.apply(this, arguments); scan(true); };
+const all0 = renderAll; renderAll = function () { scan(); return all0.apply(this, arguments); };
+const dash0 = renderDashboard; renderDashboard = function () { dash0.apply(this, arguments); drawRevenue(); };
+setInterval(scan, 1500);
+
+/* ===== NÚT BẬT CHUÔNG (chủ sân) ===== */
+function fab(bottom, fn) {
+  const b = document.createElement('button'); b.type = 'button'; b.onclick = fn;
+  b.style.cssText = `display:none;position:fixed;right:12px;bottom:calc(${bottom}px + env(safe-area-inset-bottom,0px));z-index:9999;background:#f59e0b;color:#111;font-weight:700;padding:10px 14px;border-radius:999px`;
+  document.body.appendChild(b); return b;
+}
+let lock;
+const keepAwake = async () => { try { lock = await navigator.wakeLock?.request('screen'); } catch (e) {} };
+document.addEventListener('visibilitychange', () => { if (lock && !document.hidden) keepAwake(); });
+const bell = fab(76, async () => {
+  unlock(); ring(); speak('Đã bật chuông báo'); keepAwake();
+  if (!('Notification' in window)) return toast('Trình duyệt này chưa cho thông báo. iPhone: thêm trang vào Màn hình chính rồi mở lại.', 'error');
+  const p = await Notification.requestPermission();
+  if (p === 'granted') notify('Đã bật thông báo trên điện thoại này');
+  else toast('Bạn chưa cho phép thông báo. Hãy bật trong cài đặt trình duyệt.', 'error');
+});
+bell.textContent = '🔔 Bật chuông báo';
+setInterval(() => { bell.style.display = isOwner() ? 'block' : 'none'; }, 1000);
+})();
+</script>
+<script src="/17-push-notifications.js" defer></script>
 </body>
 </html>
 
