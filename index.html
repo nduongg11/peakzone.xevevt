@@ -12,7 +12,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="assets/css/styles.css?v=kh4">
+    <link rel="stylesheet" href="assets/css/styles.css?v=kh3">
 </head>
 <body class="min-h-screen flex flex-col">
     <div id="pzPoweredByMark" aria-hidden="true" class="fixed top-3 right-4 z-[60] pointer-events-none select-none flex items-center gap-1.5 text-[9px] sm:text-[10px] tracking-[0.12em] text-slate-500/70"><span class="font-medium">POWERED BY</span><span class="font-semibold tracking-[0.16em] text-slate-500/90">THÙY DƯƠNG</span></div>
@@ -1879,9 +1879,31 @@
     </div>
 </div>
 
-<script src="assets/js/04-guest-security.js?v=kh5"></script>
+<script src="assets/js/04-guest-security.js?v=kh3"></script>
 <!-- === UPGRADE: BACKUP/RESET + MENU 3 GẠCH NHÓM NỘP HÚP === -->
 <!-- Styles consolidated in assets/css/styles.css -->
+
+<!-- Menu 3 gạch: Nhóm Nộp Húp -->
+<div id="pzNopHupFabWrap">
+  <div id="pzNopHupMenu">
+    <div style="font-size:10px;font-weight:700;color:#94a3b8;text-transform:uppercase;padding:2px 6px;">
+      Nhóm Nộp Húp
+    </div>
+    <button type="button" class="pz-nh-menu-btn" onclick="pzCloseNopHupMenu(); switchTab('water'); openOffCourtModal && openOffCourtModal();">
+      💸 Nộp (Ghi nhận)
+    </button>
+    <button type="button" class="pz-nh-menu-btn" onclick="pzCloseNopHupMenu(); switchTab('water'); openOffCourtModal && openOffCourtModal();">
+      🥤 Húp (Ghi nhận)
+    </button>
+    <button type="button" class="pz-nh-menu-btn" onclick="pzCloseNopHupMenu(); switchTab('water');">
+      📋 Bảng Nộp &amp; Húp
+    </button>
+  </div>
+  <button type="button" id="pzNopHupToggle" onclick="pzToggleNopHupMenu()" title="Mở menu Nhóm Nộp Húp">
+    <span style="font-size:15px;line-height:1;">☰</span>
+    <span>Nhóm Nộp Húp</span>
+  </button>
+</div>
 
 <script src="assets/js/05-water-menu.js"></script>
 <script src="assets/js/06-checkin-download.js"></script>
@@ -1892,7 +1914,7 @@
 <script id="pz-post-login-experience-v10-js" src="assets/js/08-post-login-experience.js"></script>
 
 
-<script id="pz-guest-requests-v13" src="assets/js/09-guest-requests.js?v=sync2"></script>
+<script id="pz-guest-requests-v13" src="assets/js/09-guest-requests.js"></script>
 
 
 <!-- Styles consolidated in assets/css/styles.css -->
@@ -1915,7 +1937,7 @@
 <!-- PEAKZONE GLOBAL NAVY + EMERALD THEME: same palette on desktop and mobile -->
 <!-- Styles consolidated in assets/css/styles.css -->
 
-<script src="assets/js/14-camera-checkin.js?v=2"></script>
+<script src="assets/js/14-camera-checkin.js"></script>
 <script id="pz-fb-caption-random" src="assets/js/15-social-caption.js"></script>
 <script id="pz-venue-membership-public-v1" src="assets/js/16-venue-membership.js"></script>
 <script src="assets/js/18-faceid-login.js?v=1"></script>
