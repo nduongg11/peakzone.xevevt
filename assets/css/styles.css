@@ -732,3 +732,4 @@ html{font-size:18px}
 .pz-tab-off,#pzVenueGallery{display:none!important}
 .pz-guest-bottom-nav .pz-tab-on{color:#a3e635;font-weight:800}
 table.pz-short #gRankBody tr:nth-child(n+6){display:none}
+#nl-badge-frame { display: none !important; }
