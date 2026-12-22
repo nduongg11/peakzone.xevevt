@@ -3985,8 +3985,8 @@ table.pz-short #gRankBody tr:nth-child(n+6){display:none}
                 const dD = effectiveDupr(x.sample || { dupr: x.dupr, level: x.level }, 'doubles');
                 const duprCell = `<div class="inline-flex flex-col items-center gap-1">
                     <div class="flex flex-wrap items-center justify-center gap-1">
-                        <span ${canEdit ? `onclick="editAthleteDupr('${safeK}', '${safeN}', ${dS}, 'singles')" title="Bấm để sửa DUPR Đơn"` : ''} class="font-mono font-bold text-amber-300 bg-amber-500/10 border border-amber-500/30 px-1.5 py-0.5 rounded text-[11px] ${canEdit ? 'cursor-pointer hover:bg-amber-500/20 transition' : ''}">Đơn ${dS.toFixed(3)} <span class="opacity-75 text-[9px]">(${duprReliability(x.sample || {}, 'singles')}%)</span></span>
-                        <span ${canEdit ? `onclick="editAthleteDupr('${safeK}', '${safeN}', ${dD}, 'doubles')" title="Bấm để sửa DUPR Đôi"` : ''} class="font-mono font-bold text-[#22d3ee] bg-[#22d3ee]/10 border border-[#22d3ee]/30 px-1.5 py-0.5 rounded text-[11px] ${canEdit ? 'cursor-pointer hover:bg-[#22d3ee]/20 transition' : ''}">Đôi ${dD.toFixed(3)} <span class="opacity-75 text-[9px]">(${duprReliability(x.sample || {}, 'doubles')}%)</span></span>
+                        <span ${canEdit ? `onclick="editAthleteDupr('${safeK}', '${safeN}', ${dS}, 'singles')" title="Bấm để sửa DUPR Đơn"` : ''} class="font-mono font-bold text-amber-300 bg-amber-500/10 border border-amber-500/30 px-1.5 py-0.5 rounded text-[11px] ${canEdit ? 'cursor-pointer hover:bg-amber-500/20 transition' : ''}">Đơn ${dS.toFixed(1)} <span class="opacity-75 text-[9px]">(${duprReliability(x.sample || {}, 'singles')}%)</span></span>
+                        <span ${canEdit ? `onclick="editAthleteDupr('${safeK}', '${safeN}', ${dD}, 'doubles')" title="Bấm để sửa DUPR Đôi"` : ''} class="font-mono font-bold text-[#22d3ee] bg-[#22d3ee]/10 border border-[#22d3ee]/30 px-1.5 py-0.5 rounded text-[11px] ${canEdit ? 'cursor-pointer hover:bg-[#22d3ee]/20 transition' : ''}">Đôi ${dD.toFixed(1)} <span class="opacity-75 text-[9px]">(${duprReliability(x.sample || {}, 'doubles')}%)</span></span>
                     </div>
                 </div>`;
                 return `<tr>
@@ -4024,7 +4024,7 @@ table.pz-short #gRankBody tr:nth-child(n+6){display:none}
                 addAuditLog(`Cập nhật DUPR ${label} cho VĐV ${name}: ${Number(currentDupr || 2.5).toFixed(3)} → ${nextDupr.toFixed(3)} (${count} bản ghi)`);
                 saveState();
                 renderAll();
-                toast(`Đã cập nhật DUPR ${label} ${nextDupr.toFixed(3)} cho ${name}!`, 'success');
+                toast(`Đã cập nhật DUPR ${label} ${nextDupr.toFixed(1)} cho ${name}!`, 'success');
             }
         }
 
@@ -4542,7 +4542,7 @@ table.pz-short #gRankBody tr:nth-child(n+6){display:none}
             document.getElementById('ciPreviewVenueFooter').textContent = venue;
             document.getElementById('ciPreviewDate').textContent = `SÂN · ${new Date().toLocaleDateString('vi-VN')}`;
             document.getElementById('ciPreviewName').textContent = p.name;
-            document.getElementById('ciPreviewMeta').textContent = `DUPR ${Number(dupr || 0).toFixed(3)} · Phòng ${r ? r.code : '—'}`;
+            document.getElementById('ciPreviewMeta').textContent = `DUPR ${Number(dupr || 0).toFixed(1)} · Phòng ${r ? r.code : '—'}`;
             document.getElementById('ciPreviewTitle').textContent = `✦ ${t}`;
             document.getElementById('ciPreviewMatches').textContent = p.playedCount || 0;
             document.getElementById('ciPreviewWon').textContent = `+${p.won || 0}`;
@@ -4619,7 +4619,7 @@ table.pz-short #gRankBody tr:nth-child(n+6){display:none}
             ctx.fillStyle = '#ffffff'; ctx.font = 'bold 88px sans-serif'; ctx.fillText(p.name, 96, 360);
             ctx.fillStyle = '#22d3ee'; ctx.font = 'bold 44px sans-serif'; ctx.fillText(getFunTitleForPlayer(p), 96, 440);
             const checkinDupr = typeof effectiveDupr === 'function' ? effectiveDupr(p, 'doubles') : Number(p.dupr || 0);
-            ctx.fillStyle = '#e2e8f0'; ctx.font = 'bold 34px sans-serif'; ctx.fillText(`DUPR ${Number(checkinDupr || 0).toFixed(3)}`, 96, 505);
+            ctx.fillStyle = '#e2e8f0'; ctx.font = 'bold 34px sans-serif'; ctx.fillText(`DUPR ${Number(checkinDupr || 0).toFixed(1)}`, 96, 505);
             ctx.fillStyle = '#e2e8f0'; ctx.font = 'bold 38px sans-serif'; ctx.fillText(`TRẬN  ${p.playedCount || 0}`, 100, 570);
             ctx.fillStyle = '#2dd4bf'; ctx.fillText(`HÚP  +${p.won || 0}`, 420, 570);
             drawCheckinBottle(ctx, 650, 525, '#2dd4bf');
@@ -6618,7 +6618,7 @@ table.pz-short #gRankBody tr:nth-child(n+6){display:none}
                 const histRows = prof.duprHistory.length
                     ? [...prof.duprHistory].reverse().map(h => `<div class="p-2.5 rounded-lg bg-[#142238] border border-[#40516a] flex items-center justify-between text-xs">
                         <div><span class="font-semibold text-white">${esc(h.note || 'Cập nhật DUPR')}</span><div class="text-[10px] text-slate-500">${esc(h.day || '')} ${esc(h.time || '')}</div></div>
-                        <span class="font-mono font-bold text-[#22d3ee]">DUPR ${Number(h.dupr).toFixed(1)} ${h.delta ? `<span class="${h.delta > 0 ? 'text-emerald-400' : 'text-rose-400'}">(${h.delta > 0 ? '+' : ''}${Number(h.delta).toFixed(1)})</span>` : ''}</span>
+                        <span class="font-mono font-bold text-[#22d3ee]">DUPR ${Number(h.dupr).toFixed(1)} ${h.delta ? `<span class="${h.delta > 0 ? 'text-emerald-400' : 'text-rose-400'}">(${h.delta > 0 ? '+' : ''}${Number(h.delta).toFixed(3)})</span>` : ''}</span>
                     </div>`).join('')
                     : `<p class="text-xs text-slate-400">DUPR hiện tại: <b class="text-[#22d3ee]">${prof.dupr.toFixed(1)}</b> • Trình độ: <b class="text-white">${esc(prof.level)}</b>.</p>`;
                 dBody.innerHTML = `<div class="p-3 rounded-xl bg-[#142238] border border-[#22d3ee]/25 flex items-center justify-between text-xs"><span>Trình độ hiện tại: <b class="text-white">${esc(prof.level)}</b></span><span>Điểm DUPR: <b class="font-mono text-base text-[#22d3ee]">${prof.dupr.toFixed(1)}</b></span></div>` + histRows;
@@ -10336,7 +10336,7 @@ button[class*="bg-lime-"], button[class*="bg-emerald-"], a[class*="bg-lime-"], a
     box.className = badges.length ? 'flex flex-wrap justify-center gap-1.5' : 'hidden';
     box.innerHTML = badges.map(b => `<span class="rounded-full border border-amber-300 bg-amber-400/15 px-3 py-1 text-xs font-bold text-amber-200">${esc(b)}</span>`).join('');
   }
-  const _metaText = d => `DUPR Đôi ${d.dDbl.toFixed(3)} · Đơn ${d.dSgl.toFixed(3)} · Phòng ${d.roomCode}${d.court ? ' · ' + d.court : ''}`;
+  const _metaText = d => `DUPR Đôi ${d.dDbl.toFixed(1)} · Đơn ${d.dSgl.toFixed(1)} · Phòng ${d.roomCode}${d.court ? ' · ' + d.court : ''}`;
   window.updateCheckinPreview = function () {
     const d = window.getCheckinCardData(); if (!d) return;
     const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
