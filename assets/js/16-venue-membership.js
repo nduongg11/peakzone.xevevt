@@ -79,11 +79,11 @@
     if(!guest())return;ensure();const box=$('guestHomeCard');if(!box)return;
     $('pzVenuePublicInfo')?.remove();$('pzPublicMembership')?.remove();
     const nav=box.querySelector('.pz-guest-bottom-nav');
-    if(nav&&!nav.querySelector('[data-pz-public-nav]')){const b=document.createElement('button');b.type='button';b.dataset.pzPublicNav='1';b.innerHTML='<span>🏟️</span><small>Sân & Thẻ</small>';b.onclick=()=> $('pzVenuePublicInfo')?.scrollIntoView({behavior:'smooth'});nav.appendChild(b);}
+    if(nav&&!nav.querySelector('[data-pz-public-nav]')){const b=document.createElement('button');b.type='button';b.dataset.pzPublicNav='1';b.innerHTML='<span>🎫</span><small>Thẻ</small>';b.onclick=()=> $('pzPublicMembership')?.scrollIntoView({behavior:'smooth'});nav.appendChild(b);}
     if(nav&&!nav.querySelector('[data-pz-payment-nav]')){const b=document.createElement('button');b.type='button';b.dataset.pzPaymentNav='1';b.innerHTML='<span>💳</span><small>Thanh toán</small>';b.onclick=()=> $('pzGuestPayments')?.scrollIntoView({behavior:'smooth'});nav.appendChild(b);}
     const target=box.querySelector('#gSecRegister')||box.querySelector('#gSecMyReq')||box.lastElementChild;
     target?.insertAdjacentHTML('afterend',publicPlansHtml());
-    const info=$('pzPublicMembership');info?.insertAdjacentHTML('beforebegin',publicInfoHtml());
+    const info=$('pzPublicMembership');
     let payments=$('pzGuestPayments');
     if(!payments){payments=document.createElement('section');payments.id='pzGuestPayments';payments.className='rounded-2xl border border-emerald-400/25 bg-slate-900/80 p-4 space-y-3';payments.innerHTML='<div><h3 class="text-sm font-extrabold text-white">💳 Thanh toán & hóa đơn của tôi</h3><p class="text-xs text-slate-400 mt-1">Theo dõi tiền vé, đặt sân và gói thành viên. Chọn Thanh toán QR để chuyển khoản; trạng thái sẽ cập nhật khi hệ thống xác nhận giao dịch.</p></div><div id="pzGuestPaymentResult" class="grid grid-cols-1 gap-2"></div>';const anchor=$('pzPublicMembership')||$('pzVenuePublicInfo')||target;anchor?.insertAdjacentElement('afterend',payments);}
     try{if(typeof renderGuestBilling==='function')renderGuestBilling();}catch(e){console.warn('[PZ guest payments]',e);}
@@ -111,6 +111,6 @@ pzAfter('switchTab',function(tab){if(tab==='settings')setTimeout(injectOwnerSett
   // Keep public area current after the app's own re-render replaces guestHomeCard contents.
 pzAfter('renderAll',function(){if(guest())setTimeout(renderGuestPublic,0);if(isOwner()&&window.currentTab==='settings')setTimeout(injectOwnerSettings,0);});
   // Restore venue intro and membership cards after any other module redraws the guest home.
-  const guestPublicObserver=new MutationObserver(()=>{const box=$('guestHomeCard');if(guest()&&box&&(!box.querySelector('#pzVenuePublicInfo')||!box.querySelector('#pzPublicMembership'))){try{renderGuestPublic();}catch(e){console.warn('[PZ public venue restore]',e);}}});
+  const guestPublicObserver=new MutationObserver(()=>{const box=$('guestHomeCard');if(guest()&&box&&!box.querySelector('#pzPublicMembership')){try{renderGuestPublic();}catch(e){console.warn('[PZ public venue restore]',e);}}});
   guestPublicObserver.observe(document.documentElement,{childList:true,subtree:true});
 })();
