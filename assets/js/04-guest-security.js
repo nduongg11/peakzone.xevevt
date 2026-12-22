@@ -191,12 +191,9 @@ function renderGuestHomeCard() {
     const myPending = !!(myAthlete && myAthlete.approved === false);
 
     // Bảng xếp hạng / thống kê: dùng đúng công thức của tab Bảng xếp hạng
-    let lbRows = [], lbTitles = [];
+    let lbRows = [];
     try {
-        const lb = lbCompute(st, { range: { all: true, from: '0000-00-00', to: '9999-99-99' }, restrictRoomId: restrictRoom });
-        lbRows = lb.rows || [];
-        const td = dayKeyOf(Date.now()); // danh hiệu vui tính riêng cho hôm nay
-        lbTitles = lbCompute(st, { range: { from: td, to: td }, restrictRoomId: restrictRoom }).titles || [];
+        lbRows = lbCompute(st, { range: { all: true, from: '0000-00-00', to: '9999-99-99' }, restrictRoomId: restrictRoom }).rows || [];
     } catch (e) { console.warn('[PeakZone] guest lbCompute', e); }
     const rowByKey = {}; lbRows.forEach(r => { rowByKey[r.k] = r; });
     const myRow = myAthlete ? (rowByKey[playerKey(myAthlete)] || null) : null;
@@ -289,10 +286,7 @@ function renderGuestHomeCard() {
     `;
 
     // Bảng xếp hạng: VĐV có dữ liệu + người chơi đã được duyệt nhưng chưa đánh trận nào
-    // Biệt danh vui: ẩn các danh hiệu theo chai nước khi chủ sân tắt Nộp & Húp
-    const funTitles = lbTitles.filter(t => allowNH || t.tab !== 'nh');
-    const titlesOf = k => funTitles.filter(t => t.holder && t.holder.k === k).map(t => `${t.icon} ${t.label}`);
-    const rankRows = lbRows.map(r => ({ titles: titlesOf(r.k), name: esc(r.n), total: r.gm, wins: r.gw, losses: r.gl, hup: r.hupQty, nop: r.nopQty, net: r.net }));
+    const rankRows = lbRows.map(r => ({ name: esc(r.n), total: r.gm, wins: r.gw, losses: r.gl, hup: r.hupQty, nop: r.nopQty, net: r.net }));
     const rankSeen = new Set(lbRows.map(r => r.k));
     athletes.forEach(p => { if (!rankSeen.has(playerKey(p))) { rankSeen.add(playerKey(p)); rankRows.push({ name: esc(p.name), total: 0, wins: 0, losses: 0, hup: 0, nop: 0, net: 0 }); } });
     rankRows.sort((a, b) => (b.wins - a.wins) || (b.total - a.total) || (a.net - b.net));
@@ -485,10 +479,6 @@ ${currentRoom.id ? `<p class="text-[11px] text-cyan-200 mt-1.5">🎟️ Vé <b>$
                 </div>
             </div></details>
             ${allowNH ? '<p class="text-[10px] text-slate-500">Húp / Nộp / Ròng tính theo số chai.</p>' : ''}
-            <p class="text-sm font-bold text-white">Danh hiệu hôm nay (${new Date().toLocaleDateString('vi-VN')})</p>
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                ${funTitles.map(t => `<div class="p-2 rounded-xl bg-slate-800/60 border border-slate-700"><p class="text-[11px] text-amber-300 font-bold">${t.icon} ${esc(t.label)}</p><p class="text-sm text-white font-semibold break-words">${t.holder ? esc(t.holder.n) : 'Chưa có'}</p><p class="text-[10px] text-slate-400">${esc(t.metric)}</p></div>`).join('')}
-            </div>
             <div class="overflow-x-auto">
                 <table class="gRankTable w-full text-xs text-left border-collapse">
                     <thead>
@@ -505,7 +495,7 @@ ${currentRoom.id ? `<p class="text-[11px] text-cyan-200 mt-1.5">🎟️ Vé <b>$
                         ${rankRows.map((r, i) => `
                             <tr class="border-b border-slate-800/80 hover:bg-slate-800/40" data-name="${r.name.toLowerCase()}" data-total="${r.total}" data-wins="${r.wins}" data-losses="${r.losses}" data-wr="${r.total ? (r.wins / r.total) * 100 : 0}" data-hup="${r.hup}" data-nop="${r.nop}" data-net="${r.net}">
                                 <td class="py-2 pr-2 font-bold text-slate-300">${i + 1}</td>
-                                <td class="py-2 pr-2 font-semibold text-white">${r.name}${(r.titles || []).length ? `<div class="flex flex-wrap gap-1 mt-1">${r.titles.map(t => `<span class="px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-300 text-[10px] whitespace-nowrap">${esc(t)}</span>`).join('')}</div>` : ''}</td>
+                                <td class="py-2 pr-2 font-semibold text-white">${r.name}</td>
                                 <td class="py-2 px-2 text-center hidden sm:table-cell">${r.total}</td>
                                 <td class="py-2 px-2 text-center text-emerald-400 font-semibold">${r.wins}</td>
                                 <td class="py-2 px-2 text-center text-rose-400 font-semibold">${r.losses}</td>
