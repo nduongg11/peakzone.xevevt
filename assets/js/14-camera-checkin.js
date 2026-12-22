@@ -117,11 +117,57 @@
     return {
       name: p.name || 'Khách', dDbl, dSgl, matches, won, lost,
       roomCode: room ? room.code : '—', court,
-      title: getFunTitleForPlayer({ won, lost, playedCount: matches }),
+      ..._cardTitles(won, lost, matches, key, today),
       venue: (state.settings && state.settings.venueName) || 'Sân Pickleball',
       date: new Date().toLocaleDateString('vi-VN')
     };
   };
+  // Bộ danh hiệu trên thẻ check-in (tính theo dữ liệu trong ngày)
+  const TITLES = {
+    win: ['Thợ Săn Nước', 'Vua Giải Khát', 'Bậc Thầy Húp Nước', 'Trùm Săn Chai', 'Chuyên Gia Bù Khoáng', 'Thánh Tiếp Nước', 'Đại Gia Chai Lạnh', 'Vua Húp'],
+    lose: ['Mạnh Thường Quân', 'Nhà Tài Trợ Sân', 'Đại Gia Bao Nước', 'Tay Chơi Hào Phóng', 'Bầu Sô Sân Vân Trì', 'Ông Trùm Giải Thưởng', 'Thánh Mở Ví', 'Cánh Tay Vàng'],
+    even: ['Thánh Hòa Vốn', 'Cân Kèo Tuyệt Đối', 'Bậc Thầy Cân Đối', 'Máy Tính Nộp-Húp', 'Chuyên Gia Bình Ổn', 'Đồng Cân Một Mực'],
+    play: ['Thần Dink', 'Bức Tường Thép', 'Tên Lửa Sân Sau', 'Chuyên Gia Reset', 'Đại Sứ Kitchen', 'Vua Third-Shot', 'Bậc Thầy Bắt Lưới', 'Kẻ Bẻ Góc', 'Tay Đập ATP', 'Đồng Đội Quốc Dân', 'Chậm Mà Chắc', 'Đại Sứ Vui Vẻ'],
+    wait: ['Mầm Non Triển Vọng', 'Đang Sạc Năng Lượng', 'Cao Thủ Ẩn Mình', 'Cổ Động Viên Số 1', 'Soi Kèo Bên Lề', 'Chiến Thần Khởi Động', 'Radar Sân Đấu', 'Trợ Lý Chuyên Môn']
+  };
+  const WIN_BADGES = ['Chốt Kèo Không Lệch', 'Kẻ Thu Hoạch Chai', 'Chủ Nợ Sân Đấu', 'Ăn Trọn Kèo Nước', 'Cỗ Máy Thu Lợi'];
+  const STYLE_BADGES = ['Máy Bơm Drive', 'Cỗ Máy Tấn Công', 'Thợ Sửa Lưới', 'Chốt Chặn Lưới', 'Bậc Thầy Bắt Lưới', 'Kẻ Cắt Góc', 'Dao Cạo Biên', 'Phù Thủy Cắt Góc', 'Tia Chớp Volley', 'Phản Xạ 0.1s', 'Máy Nghiền Volley'];
+  const FORM_BADGES = {
+    unbeaten: ['Bất Bại Khung Giờ', 'Trấn Giữ Khung Giờ', 'Ông Vua Giờ Vàng', 'Độc Tôn Ca Đánh'],
+    comeback: ['Lội Ngược Dòng', 'Cú Quay Xe Định Mệnh', 'Bản Lĩnh Đổi Chiều', 'Thánh Bẻ Kèo Phút Chót'],
+    endure: ['Bền Bỉ Cuối Buổi', 'Pin Trâu Giờ Cuối', 'Động Cơ Diesel', 'Chiến Binh Hết Giờ']
+  };
+  const _pick = (list, seed) => { let h = 0; for (const c of seed) h = (h * 31 + c.charCodeAt(0)) >>> 0; return list[h % list.length]; };
+  // Kết quả từng trận hôm nay theo thứ tự thời gian: true = thắng
+  function _results(key, today) {
+    const byId = {}; (state.players || []).forEach(x => { byId[x.id] = x; });
+    return (state.logs || []).filter(l => l.kind === 'match' && !l.undone && !l.cancelled && l.status !== 'cancelled'
+        && (l.day || (l.ts ? dayKeyOf(l.ts) : '')) === today)
+      .sort((a, b) => (Number(a.ts) || 0) - (Number(b.ts) || 0))
+      .map(l => {
+        const has = (ids, rk) => (ids || []).some((id, i) => (byId[id] ? playerKey(byId[id]) : rk?.[i]?.k) === key);
+        return has(l.winIds, l.rk?.w) ? true : has(l.loseIds, l.rk?.l) ? false : null;
+      }).filter(r => r !== null);
+  }
+  function _cardTitles(won, lost, matches, key, today) {
+    const seed = key + today;
+    const group = won > lost ? 'win' : lost > won ? 'lose' : won > 0 ? 'even' : matches > 0 ? 'play' : 'wait';
+    const badges = [];
+    if (won > lost) badges.push('💰 ' + _pick(WIN_BADGES, 'w' + seed));
+    if (matches > 0) badges.push('🏓 ' + _pick(STYLE_BADGES, 's' + seed));
+    const r = _results(key, today), wins = r.filter(Boolean).length;
+    if (r.length >= 3 && wins === r.length) badges.push('🔥 ' + _pick(FORM_BADGES.unbeaten, 'u' + seed));
+    if (r.length >= 3 && r[0] === false && r[r.length - 1] && wins * 2 > r.length) badges.push('🔄 ' + _pick(FORM_BADGES.comeback, 'c' + seed));
+    if (r.length >= 5) badges.push('🔋 ' + _pick(FORM_BADGES.endure, 'e' + seed));
+    return { title: _pick(TITLES[group], seed), badges };
+  }
+  function _renderBadges(badges) {
+    const anchor = document.getElementById('ciPreviewMatches')?.closest('.grid'); if (!anchor) return;
+    let box = document.getElementById('ciPreviewBadges');
+    if (!box) { box = document.createElement('div'); box.id = 'ciPreviewBadges'; anchor.before(box); }
+    box.className = badges.length ? 'flex flex-wrap justify-center gap-1.5' : 'hidden';
+    box.innerHTML = badges.map(b => `<span class="rounded-full border border-amber-300 bg-amber-400/15 px-3 py-1 text-xs font-bold text-amber-200">${esc(b)}</span>`).join('');
+  }
   const _metaText = d => `DUPR Đôi ${d.dDbl.toFixed(3)} · Đơn ${d.dSgl.toFixed(3)} · Phòng ${d.roomCode}${d.court ? ' · ' + d.court : ''}`;
   window.updateCheckinPreview = function () {
     const d = window.getCheckinCardData(); if (!d) return;
@@ -131,6 +177,7 @@
     set('ciPreviewName', d.name); set('ciPreviewMeta', _metaText(d));
     set('ciPreviewTitle', `✦ ${d.title}`);
     set('ciPreviewMatches', d.matches); set('ciPreviewWon', `+${d.won}`); set('ciPreviewLost', `-${d.lost}`);
+    _renderBadges(d.badges);
     updateCheckinCaptionPreview();
   };
 
@@ -191,7 +238,15 @@
       const ySub = yVenueEnd + 8;
       const yPhoto = ySub + 16 + 14;
       const photoH = CW * 9 / 16;
-      const yStats = yPhoto + photoH + 12;
+      setFont(mc, 700, 12);
+      const badgeRows = [];
+      cd.badges.forEach(t => {
+        const w = mc.measureText(t).width + 22, row = badgeRows[badgeRows.length - 1];
+        if (row && row.w + 6 + w <= CW) { row.items.push([t, w]); row.w += 6 + w; }
+        else badgeRows.push({ w, items: [[t, w]] });
+      });
+      const yBadges = yPhoto + photoH + 10;
+      const yStats = yBadges + badgeRows.length * 28 + (badgeRows.length ? 6 : 2);
       const statH = 72;
       const yNote = yStats + statH + 12;
       const yFooter = yNote + noteH + 12;
@@ -278,6 +333,16 @@
       const tg = ctx.createLinearGradient(bx, 0, bx + tw, 0); tg.addColorStop(0, '#ffd83d'); tg.addColorStop(1, '#ff853b');
       ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = 8; rr(bx, by - th + 4, tw, th, 8); ctx.fillStyle = tg; ctx.fill(); ctx.restore();
       ctx.fillStyle = '#020617'; ctx.fillText(D.title, bx + 12, by - th + 4 + 23);
+
+      // Huy hiệu phụ
+      setFont(ctx, 700, 12); ctx.textAlign = 'left';
+      badgeRows.forEach((row, i) => {
+        let x = (W - row.w) / 2; const y = yBadges + i * 28;
+        row.items.forEach(([t, w]) => {
+          rr(x, y, w, 24, 12); ctx.fillStyle = 'rgba(251,191,36,.15)'; ctx.fill(); ctx.strokeStyle = '#fcd34d'; ctx.lineWidth = 1; ctx.stroke();
+          ctx.fillStyle = '#fde68a'; ctx.fillText(t, x + 11, y + 16); x += w + 6;
+        });
+      });
 
       // 3 ô thống kê
       const gap = 8, bw = (CW - gap * 2) / 3;
