@@ -11792,8 +11792,20 @@ const bell = fab(76, async () => {
   unlock(); ring(); speak('Đã bật chuông báo'); keepAwake();
   if (!('Notification' in window)) return toast('Trình duyệt này chưa cho thông báo. iPhone: thêm trang vào Màn hình chính rồi mở lại.', 'error');
   const p = await Notification.requestPermission();
-  if (p === 'granted') notify('Đã bật thông báo trên điện thoại này');
-  else toast('Bạn chưa cho phép thông báo. Hãy bật trong cài đặt trình duyệt.', 'error');
+  if (p === 'granted') {
+    notify('Đã bật thông báo trên điện thoại này');
+    // Nút chuông của chủ sân đồng thời đăng ký Web Push lên Supabase.
+    // Giữ nguyên thao tác bật âm thanh/thông báo cục bộ ở phía trên.
+    if (isOwner()) {
+      if (typeof window.pzEnableAdminPush === 'function') {
+        await window.pzEnableAdminPush();
+      } else {
+        toast('Chưa tải được chức năng đăng ký Push chủ sân. Hãy tải lại trang.', 'error');
+      }
+    }
+  } else {
+    toast('Bạn chưa cho phép thông báo. Hãy bật trong cài đặt trình duyệt.', 'error');
+  }
 });
 bell.textContent = '🔔 Bật chuông báo';
 setInterval(() => { bell.style.display = isOwner() ? 'block' : 'none'; }, 1000);
