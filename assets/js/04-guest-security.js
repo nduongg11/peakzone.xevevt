@@ -165,6 +165,29 @@ function maskPhonePartial(phone) {
     return d.slice(0, 3) + '****' + d.slice(-3);
 }
 
+// Bộ lọc thời gian của BXH trang khách (mặc định: hôm nay)
+window.gRankTime = window.gRankTime || { mode: 'day', value: '' };
+function gRankRange() {
+    const t = window.gRankTime, today = dayKeyOf(Date.now());
+    if (t.mode === 'all') return { all: true, from: '0000-00-00', to: '9999-99-99' };
+    const len = { day: 10, month: 7, year: 4 }[t.mode];
+    const v = t.value || today.slice(0, len);
+    if (t.mode === 'day') return { from: v, to: v, value: v };
+    if (t.mode === 'month') return { from: v + '-01', to: v + '-31', month: v, value: v };
+    return { from: v + '-01-01', to: v + '-12-31', value: v };
+}
+function setGuestRankTime(mode, value) {
+    window.gRankTime = { mode, value: value || '' };
+    // giữ lại các bộ lọc khác khi vẽ lại
+    const ids = ['gRankSearch', 'gRankMetric', 'gRankMinMatches', 'gRankMinWinRate', 'gRankMinWins'];
+    const kept = ids.map(id => document.getElementById(id)?.value);
+    const active = !!document.getElementById('gRankOnlyActive')?.checked;
+    window.renderGuestHomeCard();
+    ids.forEach((id, i) => { const el = document.getElementById(id); if (el && kept[i] != null) el.value = kept[i]; });
+    const box = document.getElementById('gRankOnlyActive'); if (box) box.checked = active;
+    filterGuestRankTable();
+}
+
 function renderGuestHomeCard() {
     if (typeof isGuest === 'function' && !isGuest()) return;
     const s = window.session || {};
@@ -191,9 +214,13 @@ function renderGuestHomeCard() {
     const myPending = !!(myAthlete && myAthlete.approved === false);
 
     // Bảng xếp hạng / thống kê: dùng đúng công thức của tab Bảng xếp hạng
-    let lbRows = [];
+    let lbRows = [], lbTitles = [], periodRows = [];
+    const rankRange = gRankRange(), rankMode = window.gRankTime.mode;
     try {
-        lbRows = lbCompute(st, { range: { all: true, from: '0000-00-00', to: '9999-99-99' }, restrictRoomId: restrictRoom }).rows || [];
+        const lb = lbCompute(st, { range: { all: true, from: '0000-00-00', to: '9999-99-99' }, restrictRoomId: restrictRoom });
+        lbRows = lb.rows || [];
+        const period = lbCompute(st, { range: rankRange, restrictRoomId: restrictRoom });
+        periodRows = period.rows || []; lbTitles = period.titles || [];
     } catch (e) { console.warn('[PeakZone] guest lbCompute', e); }
     const rowByKey = {}; lbRows.forEach(r => { rowByKey[r.k] = r; });
     const myRow = myAthlete ? (rowByKey[playerKey(myAthlete)] || null) : null;
@@ -286,8 +313,11 @@ function renderGuestHomeCard() {
     `;
 
     // Bảng xếp hạng: VĐV có dữ liệu + người chơi đã được duyệt nhưng chưa đánh trận nào
-    const rankRows = lbRows.map(r => ({ name: esc(r.n), total: r.gm, wins: r.gw, losses: r.gl, hup: r.hupQty, nop: r.nopQty, net: r.net }));
-    const rankSeen = new Set(lbRows.map(r => r.k));
+    // Biệt danh vui: ẩn các danh hiệu theo chai nước khi chủ sân tắt Nộp & Húp
+    const funTitles = lbTitles.filter(t => allowNH || t.tab !== 'nh');
+    const titlesOf = k => funTitles.filter(t => t.holder && t.holder.k === k).map(t => `${t.icon} ${t.label}`);
+    const rankRows = periodRows.map(r => ({ titles: titlesOf(r.k), name: esc(r.n), total: r.gm, wins: r.gw, losses: r.gl, hup: r.hupQty, nop: r.nopQty, net: r.net }));
+    const rankSeen = new Set(periodRows.map(r => r.k));
     athletes.forEach(p => { if (!rankSeen.has(playerKey(p))) { rankSeen.add(playerKey(p)); rankRows.push({ name: esc(p.name), total: 0, wins: 0, losses: 0, hup: 0, nop: 0, net: 0 }); } });
     rankRows.sort((a, b) => (b.wins - a.wins) || (b.total - a.total) || (a.net - b.net));
 
@@ -417,6 +447,24 @@ ${currentRoom.id ? `<p class="text-[11px] text-cyan-200 mt-1.5">🎟️ Vé <b>$
                 <span id="gRankResultCount" class="text-[11px] text-cyan-300 font-semibold"></span>
             </div>
 
+            <div class="grid grid-cols-2 gap-2">
+                <label class="text-[11px] text-slate-400 font-semibold">📅 Thời gian
+                    <select id="gRankTimeMode" onchange="setGuestRankTime(this.value)" class="mt-1 w-full px-3 py-2.5 text-xs rounded-lg bg-slate-950 border border-slate-700 text-white">
+                        ${[['day', 'Theo ngày'], ['month', 'Theo tháng'], ['year', 'Theo năm'], ['all', 'Toàn bộ']].map(([v, t]) => `<option value="${v}" ${v === rankMode ? 'selected' : ''}>${t}</option>`).join('')}
+                    </select>
+                </label>
+                ${rankMode === 'all' ? '' : `<label class="text-[11px] text-slate-400 font-semibold">${{ day: 'Chọn ngày', month: 'Chọn tháng', year: 'Nhập năm' }[rankMode]}
+                    <input id="gRankTimeValue" type="${{ day: 'date', month: 'month', year: 'number' }[rankMode]}" value="${esc(rankRange.value)}" onchange="setGuestRankTime('${rankMode}', this.value)" class="mt-1 w-full px-3 py-2 text-xs rounded-lg bg-slate-950 border border-slate-700 text-white">
+                </label>`}
+            </div>
+
+            <div id="gFunTitles" style="border:3px solid #fbbf24;border-radius:18px;overflow:hidden;background:#2a1f0a;box-shadow:0 0 22px rgba(251,191,36,.55)">
+                <div style="background:linear-gradient(90deg,#fde047,#fb923c);color:#111827;text-align:center;font-weight:900;font-size:18px;padding:10px">👑 BẢNG DANH HIỆU 👑</div>
+                <div class="grid grid-cols-2 sm:grid-cols-4" style="gap:8px;padding:10px">
+                    ${funTitles.map((t, i) => { const c = ['#a3e635', '#22d3ee', '#34d399', '#fbbf24', '#fb923c', '#fde047', '#c084fc', '#38bdf8'][i % 8]; return `<div style="border:2px solid ${c};border-radius:14px;padding:10px 6px;text-align:center;background:#0b1220"><div style="font-size:30px;line-height:1.2">${t.icon}</div><div style="color:${c};font-weight:800;font-size:12px">${esc(t.label)}</div><div style="color:${t.holder ? '#fff' : '#94a3b8'};font-weight:900;font-size:19px;margin:4px 0;overflow-wrap:anywhere">${t.holder ? esc(t.holder.n) : 'Chưa có'}</div><span style="display:inline-block;background:${c};color:#0b1220;font-weight:800;font-size:12px;border-radius:999px;padding:2px 10px">${esc(t.metric)}</span></div>`; }).join('')}
+                </div>
+            </div>
+
             <!-- Bộ lọc nâng cao dành riêng cho khách -->
             <label class="block text-[11px] text-slate-400 font-semibold">🔎 Tìm vận động viên
                     <input id="gRankSearch" type="search" placeholder="Nhập tên vận động viên..."
@@ -495,7 +543,7 @@ ${currentRoom.id ? `<p class="text-[11px] text-cyan-200 mt-1.5">🎟️ Vé <b>$
                         ${rankRows.map((r, i) => `
                             <tr class="border-b border-slate-800/80 hover:bg-slate-800/40" data-name="${r.name.toLowerCase()}" data-total="${r.total}" data-wins="${r.wins}" data-losses="${r.losses}" data-wr="${r.total ? (r.wins / r.total) * 100 : 0}" data-hup="${r.hup}" data-nop="${r.nop}" data-net="${r.net}">
                                 <td class="py-2 pr-2 font-bold text-slate-300">${i + 1}</td>
-                                <td class="py-2 pr-2 font-semibold text-white">${r.name}</td>
+                                <td class="py-2 pr-2 font-semibold text-white">${r.name}${(r.titles || []).length ? `<div class="flex flex-wrap gap-1 mt-1">${r.titles.map(t => `<span class="px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-300 text-[10px] whitespace-nowrap">${esc(t)}</span>`).join('')}</div>` : ''}</td>
                                 <td class="py-2 px-2 text-center hidden sm:table-cell">${r.total}</td>
                                 <td class="py-2 px-2 text-center text-emerald-400 font-semibold">${r.wins}</td>
                                 <td class="py-2 px-2 text-center text-rose-400 font-semibold">${r.losses}</td>

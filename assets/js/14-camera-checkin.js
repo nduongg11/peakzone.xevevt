@@ -122,7 +122,7 @@
       date: new Date().toLocaleDateString('vi-VN')
     };
   };
-  const _metaText = d => `DUPR ${d.dDbl.toFixed(3)} · Phòng ${d.roomCode}${d.court ? ' · ' + d.court : ''}`;
+  const _metaText = d => `DUPR Đôi ${d.dDbl.toFixed(3)} · Đơn ${d.dSgl.toFixed(3)} · Phòng ${d.roomCode}${d.court ? ' · ' + d.court : ''}`;
   window.updateCheckinPreview = function () {
     const d = window.getCheckinCardData(); if (!d) return;
     const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
