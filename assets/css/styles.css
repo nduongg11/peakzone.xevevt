@@ -727,3 +727,8 @@ html{font-size:18px}
 .text-\[9px\]{font-size:12px!important}
 .text-\[10px\]{font-size:13px!important}
 .text-\[11px\]{font-size:14px!important}
+
+/* Màn hình khách gọn */
+.pz-tab-off,#pzVenueGallery{display:none!important}
+.pz-guest-bottom-nav .pz-tab-on{color:#a3e635;font-weight:800}
+table.pz-short #gRankBody tr:nth-child(n+6){display:none}
