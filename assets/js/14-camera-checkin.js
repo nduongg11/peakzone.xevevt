@@ -115,6 +115,7 @@
     const lost = row ? row.nopQty : 0;
     const court = activeMatches.length ? activeMatches[0].courtName : (room ? (courtsOfRoom(room)[0] || '') : '');
     return {
+      history: _todayHistory(key, today),
       name: p.name || 'Khách', dDbl, dSgl, matches, won, lost,
       roomCode: room ? room.code : '—', court,
       title: getFunTitleForPlayer({ won, lost, playedCount: matches }),
@@ -122,6 +123,42 @@
       date: new Date().toLocaleDateString('vi-VN')
     };
   };
+  // Lịch sử xé vé hôm nay của VĐV (trận + nước ngoài sân), cũ trước mới sau
+  function _todayHistory(key, today) {
+    const byId = {}; (state.players || []).forEach(x => { byId[x.id] = x; });
+    return (state.logs || []).filter(l => !l.undone && !l.cancelled && l.status !== 'cancelled'
+        && (l.day || (l.ts ? dayKeyOf(l.ts) : '')) === today)
+      .sort((a, b) => (Number(a.ts) || 0) - (Number(b.ts) || 0))
+      .map(l => {
+        const mine = (ids, rk) => (ids || []).findIndex((id, i) => (byId[id] ? playerKey(byId[id]) : rk?.[i]?.k) === key);
+        const wi = mine(l.winIds, l.rk?.w), li = mine(l.loseIds, l.rk?.l);
+        if (wi < 0 && li < 0) return null;
+        const won = wi >= 0;
+        const us = (won ? l.winNames : l.loseNames) || [], them = (won ? l.loseNames : l.winNames) || [];
+        const mates = us.filter((_, i) => i !== (won ? wi : li));
+        const sc = l.score, has = sc && sc.a !== '' && sc.b !== '' && Number.isFinite(Number(sc.a)) && Number.isFinite(Number(sc.b));
+        const hi = has ? Math.max(sc.a, sc.b) : 0, lo = has ? Math.min(sc.a, sc.b) : 0;
+        const qty = Math.max(0, Math.floor(Number(l.qty) || 0));
+        const room = (state.rooms || []).find(r => r.id === l.roomId);
+        const time = l.time || (l.ts ? new Date(l.ts).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : '');
+        return {
+          won,
+          head: [time, room?.code, l.courtName, l.kind === 'match' ? '' : 'Ngoài sân'].filter(Boolean).join(' · '),
+          body: `${mates.length ? 'Cùng ' + mates.join(', ') + ' ' : ''}gặp ${them.join(' & ') || '?'}`,
+          result: [l.kind === 'match' ? (won ? 'Thắng' : 'Thua') : '', has ? (won ? `${hi}-${lo}` : `${lo}-${hi}`) : '',
+            qty ? `${won ? 'Húp' : 'Nộp'} ${qty}` : ''].filter(Boolean).join(' ')
+        };
+      }).filter(Boolean);
+  }
+  function _renderHistory(items) {
+    const note = document.getElementById('ciPreviewNote'); if (!note) return;
+    let box = document.getElementById('ciPreviewHistory');
+    if (!box) { box = document.createElement('div'); box.id = 'ciPreviewHistory'; note.before(box); }
+    box.className = 'rounded-xl border border-slate-600 p-3 space-y-2 text-xs';
+    box.innerHTML = `<p class="font-bold text-white">Lịch sử xé vé hôm nay (${items.length})</p>` + (items.length
+      ? items.map(h => `<div class="flex justify-between gap-2 border-t border-slate-700/70 pt-2"><div class="min-w-0"><p class="text-slate-400">${esc(h.head)}</p><p class="text-white break-words">${esc(h.body)}</p></div><b class="shrink-0 ${h.won ? 'text-lime-300' : 'text-cyan-300'}">${esc(h.result)}</b></div>`).join('')
+      : '<p class="text-slate-400">Hôm nay chưa có trận nào được ghi.</p>');
+  }
   const _metaText = d => `DUPR ${d.dDbl.toFixed(3)} · Phòng ${d.roomCode}${d.court ? ' · ' + d.court : ''}`;
   window.updateCheckinPreview = function () {
     const d = window.getCheckinCardData(); if (!d) return;
@@ -131,6 +168,7 @@
     set('ciPreviewName', d.name); set('ciPreviewMeta', _metaText(d));
     set('ciPreviewTitle', `✦ ${d.title}`);
     set('ciPreviewMatches', d.matches); set('ciPreviewWon', `+${d.won}`); set('ciPreviewLost', `-${d.lost}`);
+    _renderHistory(d.history);
     updateCheckinCaptionPreview();
   };
 
@@ -193,7 +231,10 @@
       const photoH = CW * 9 / 16;
       const yStats = yPhoto + photoH + 12;
       const statH = 72;
-      const yNote = yStats + statH + 12;
+      const yHist = yStats + statH + 12;
+      const ROW = 36;
+      const histH = 30 + Math.max(1, cd.history.length) * ROW;
+      const yNote = yHist + histH + 12;
       const yFooter = yNote + noteH + 12;
       const H = Math.round(yFooter + 14 + PAD);
 
@@ -294,6 +335,20 @@
         setFont(ctx, 900, 36); const vw = ctx.measureText(c[1]).width, iw = c[3] ? 24 + 8 : 0, start = x + bw / 2 - (vw + iw) / 2;
         ctx.textAlign = 'left'; ctx.fillStyle = valColor; ctx.fillText(c[1], start, yStats + 56);
         if (c[3]) bottle(start + vw + 8, yStats + 17, valColor);
+      });
+
+      // Lịch sử xé vé hôm nay
+      rr(PAD, yHist, CW, histH, 12); ctx.strokeStyle = '#475569'; ctx.lineWidth = 1; ctx.stroke();
+      ctx.textAlign = 'left'; ctx.fillStyle = '#ffffff'; setFont(ctx, 700, 12);
+      ctx.fillText(`Lịch sử xé vé hôm nay (${cd.history.length})`, PAD + 12, yHist + 20);
+      if (!cd.history.length) { ctx.fillStyle = '#94a3b8'; setFont(ctx, 400, 11); ctx.fillText('Hôm nay chưa có trận nào được ghi.', PAD + 12, yHist + 48); }
+      cd.history.forEach((h, i) => {
+        const y = yHist + 30 + i * ROW;
+        setFont(ctx, 700, 12); const rw = ctx.measureText(h.result).width;
+        ctx.fillStyle = h.won ? '#bef264' : '#67e8f9'; ctx.textAlign = 'right'; ctx.fillText(h.result, W - PAD - 12, y + 22); ctx.textAlign = 'left';
+        const maxW = CW - 36 - rw;
+        ctx.fillStyle = '#94a3b8'; setFont(ctx, 400, 10); ctx.fillText(h.head, PAD + 12, y + 14, maxW);
+        ctx.fillStyle = '#ffffff'; setFont(ctx, 500, 12); ctx.fillText(h.body, PAD + 12, y + 30, maxW);
       });
 
       // Caption
