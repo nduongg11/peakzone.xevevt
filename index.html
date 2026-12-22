@@ -10291,19 +10291,19 @@ button[class*="bg-lime-"], button[class*="bg-emerald-"], a[class*="bg-lime-"], a
     };
   };
   // Bộ danh hiệu trên thẻ check-in (tính theo dữ liệu trong ngày)
-  const TITLES = {
-    win: ['Thợ Săn Nước', 'Vua Giải Khát', 'Bậc Thầy Húp Nước', 'Trùm Săn Chai', 'Chuyên Gia Bù Khoáng', 'Thánh Tiếp Nước', 'Đại Gia Chai Lạnh', 'Vua Húp'],
-    lose: ['Mạnh Thường Quân', 'Nhà Tài Trợ Sân', 'Đại Gia Bao Nước', 'Tay Chơi Hào Phóng', 'Bầu Sô Sân Vân Trì', 'Ông Trùm Giải Thưởng', 'Thánh Mở Ví', 'Cánh Tay Vàng'],
+   const TITLES = {
+    win: ['Thợ Săn Nước', 'Vua Thắng Kèo', 'Bậc Thầy Húp Nước', 'Trùm Thắng Độ', 'Chuyên Gia Húp', 'Thánh Húp', 'Vua Húp'],
+    lose: ['Mạnh Thường Quân', 'Nhà Tài Trợ Sân', 'Đại Gia Bao Nước', 'Tay Chơi Hào Phóng', 'Bầu Sô Sân Vân Trì', 'Ông Trùm Giải Thưởng', 'Tủ nước di động', 'Chuyên nộp'],
     even: ['Thánh Hòa Vốn', 'Cân Kèo Tuyệt Đối', 'Bậc Thầy Cân Đối', 'Máy Tính Nộp-Húp', 'Chuyên Gia Bình Ổn', 'Đồng Cân Một Mực'],
-    play: ['Thần Dink', 'Bức Tường Thép', 'Tên Lửa Sân Sau', 'Chuyên Gia Reset', 'Đại Sứ Kitchen', 'Vua Third-Shot', 'Bậc Thầy Bắt Lưới', 'Kẻ Bẻ Góc', 'Tay Đập ATP', 'Đồng Đội Quốc Dân', 'Chậm Mà Chắc', 'Đại Sứ Vui Vẻ'],
-    wait: ['Mầm Non Triển Vọng', 'Đang Sạc Năng Lượng', 'Cao Thủ Ẩn Mình', 'Cổ Động Viên Số 1', 'Soi Kèo Bên Lề', 'Chiến Thần Khởi Động', 'Radar Sân Đấu', 'Trợ Lý Chuyên Môn']
+    play: ['Thần Dink', 'Bức Tường Thép', 'Vua phá lưới',' Vua Smash', 'Chuyên Gia Reset', 'Vua Bếp', 'Drop Siêu Mượt', 'Máy Drive', 'Vua Lốp','Chuyên gia Erne', 'Thánh ATP', 'Đồng Đội Quốc Dân', 'Chậm Mà Chắc', 'Đại Sứ Vui Vẻ'],
+    wait: ['Mầm Non Triển Vọng', 'Đang Sạc Năng Lượng', 'Cao Thủ Ẩn Mình', 'Cổ Động Viên Số 1', 'Soi Kèo Bên Lề','Quan Sát Viên', 'Chiến Thần Khởi Động', 'Radar Sân Đấu', 'Trợ Lý Chuyên Môn']
   };
-  const WIN_BADGES = ['Chốt Kèo Không Lệch', 'Kẻ Thu Hoạch Chai', 'Chủ Nợ Sân Đấu', 'Ăn Trọn Kèo Nước', 'Cỗ Máy Thu Lợi'];
-  const STYLE_BADGES = ['Máy Bơm Drive', 'Cỗ Máy Tấn Công', 'Thợ Sửa Lưới', 'Chốt Chặn Lưới', 'Bậc Thầy Bắt Lưới', 'Kẻ Cắt Góc', 'Dao Cạo Biên', 'Phù Thủy Cắt Góc', 'Tia Chớp Volley', 'Phản Xạ 0.1s', 'Máy Nghiền Volley'];
+  const WIN_BADGES = ['Chốt Kèo Không Lệch', 'Kẻ Thu Hoạch Chai', 'Vua Sân Đấu', 'Ăn Trọn Kèo Nước', 'Máy Hút Nước'];
+  const STYLE_BADGES = ['Máy Drive', 'Cỗ Máy Tấn Công','Chốt Chặn Lưới' , 'Bậc Thầy Bắt Lưới', 'Vua Reset', 'Dao Cạo Biên', 'Dink Mềm Như Bún', 'Tia Chớp Volley', 'Phản Xạ 3.0', 'Vua Volley'];
   const FORM_BADGES = {
-    unbeaten: ['Bất Bại Khung Giờ', 'Trấn Giữ Khung Giờ', 'Ông Vua Giờ Vàng', 'Độc Tôn Ca Đánh'],
-    comeback: ['Lội Ngược Dòng', 'Cú Quay Xe Định Mệnh', 'Bản Lĩnh Đổi Chiều', 'Thánh Bẻ Kèo Phút Chót'],
-    endure: ['Bền Bỉ Cuối Buổi', 'Pin Trâu Giờ Cuối', 'Động Cơ Diesel', 'Chiến Binh Hết Giờ']
+    unbeaten: ['Bất Bại Khung Giờ', 'Độc Cô Cầu Bại', 'Không Đối Thủ'],
+    comeback: ['Lội Ngược Dòng', 'Cú Quay Xe Định Mệnh', 'Bản Lĩnh Đổi Chiều', 'Thánh Bẻ Kèo Phút Chót','Cá Lội Ngược Dòng'],
+    endure: ['Bền Bỉ Cuối Buổi', 'Pin Trâu Giờ Cuối', 'Động Cơ Diesel', 'Ông Vua Thể Lực','Khỏe Như Voi']
   };
   const _pick = (list, seed) => { let h = 0; for (const c of seed) h = (h * 31 + c.charCodeAt(0)) >>> 0; return list[h % list.length]; };
   // Kết quả từng trận hôm nay theo thứ tự thời gian: true = thắng
