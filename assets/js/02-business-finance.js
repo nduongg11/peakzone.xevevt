@@ -421,19 +421,19 @@
             const repeatCount = custArr.filter(c => c.visits >= 2).length;
             const retPct = custArr.length ? Math.round((repeatCount / custArr.length) * 100) : 0;
 
-            document.getElementById('crmKpiMembers').textContent = activeMs.length;
+            (document.getElementById('crmKpiMembers')||{}).textContent = activeMs.length;
             document.getElementById('crmKpiRepeat').textContent = repeatCount;
             document.getElementById('crmKpiRetention').textContent = retPct + '%';
             document.getElementById('crmKpiPromos').textContent = state.promotions.filter(p => p.active && (!p.endDate || p.endDate >= today)).length;
 
-            document.getElementById('memberPlansGrid').innerHTML = state.memberPlans.map(p => `
+            (document.getElementById('memberPlansGrid')||{}).innerHTML = state.memberPlans.map(p => `
                 <div class="p-4 rounded-xl bg-[#142238] border border-[#40516a] space-y-1">
                     <p class="font-display font-bold text-white">${esc(p.name)}</p>
                     <p class="font-mono font-extrabold text-xl text-[#2dd4bf]">${fmtMoney(p.price)} <span class="text-[11px] font-normal text-slate-400">/ ${p.durationDays} ngày</span></p>
                     <p class="text-[11px] text-[#22d3ee]">Giảm ${p.discountPct}% đặt sân • Tặng ${p.freeHours}h chơi</p>
                 </div>`).join('');
 
-            document.getElementById('membershipsTableBody').innerHTML = state.memberships.map(m => {
+            (document.getElementById('membershipsTableBody')||{}).innerHTML = state.memberships.map(m => {
                 const ok = m.endDate >= today;
                 return `<tr>
                     <td class="py-2 px-3 font-semibold text-white">${esc(m.customerName)}<div class="text-[10px] text-slate-400">${esc(m.customerPhone)}</div></td>
