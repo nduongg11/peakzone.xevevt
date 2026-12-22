@@ -1,4 +1,4 @@
-/* PeakZone Service Worker - push notifications */
+/* Pickleball Vân Trì Service Worker - push notifications */
 'use strict';
 self.addEventListener('install', event => event.waitUntil(self.skipWaiting()));
 self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
@@ -6,7 +6,7 @@ self.addEventListener('push', event => {
   let payload = {};
   try { payload = event.data ? event.data.json() : {}; }
   catch (_) { payload = { body: event.data ? event.data.text() : '' }; }
-  const title = String(payload.title || 'PeakZone');
+  const title = String(payload.title || 'Pickleball Vân Trì');
   const options = {
     body: String(payload.body || 'Bạn có thông báo mới từ sân.'),
     data: { url: payload.url || '/' },
