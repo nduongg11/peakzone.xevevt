@@ -721,3 +721,9 @@ input::placeholder,textarea::placeholder{color:#9aabc0!important;}
 #ciCameraStage,#pzMemberScanVideo{background:#1a273a!important;}
 /* Keep action buttons colorful; only remove black from their surrounding surfaces. */
 button:not([class*="bg-"]){color:#f2f7fc;}
+
+/* Chữ lớn, dễ nhìn */
+html{font-size:18px}
+.text-\[9px\]{font-size:12px!important}
+.text-\[10px\]{font-size:13px!important}
+.text-\[11px\]{font-size:14px!important}
