@@ -293,12 +293,37 @@
       if (isGuest()) {
         flushGuestOutbox();
         const card = document.getElementById('guestHomeCard');
-        const busy = card && (card.contains(document.activeElement) && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName) ||
-          [...card.querySelectorAll('input[type=text],input[type=date]')].some(i => i.value && i.id !== 'gBookRoomCode'));
-        if (card && !busy && typeof renderGuestHomeCard === 'function') renderGuestHomeCard(); else renderGuestMyRequests();
+        // Chỉ hoãn khi khách đang gõ; những gì đã nhập/chọn được giữ lại sau khi vẽ lại
+        const el = document.activeElement;
+        const typing = card && card.contains(el) && /INPUT|SELECT|TEXTAREA/.test(el.tagName) && !/checkbox|radio|button/.test(el.type);
+        if (card && !typing && typeof renderGuestHomeCard === 'function') {
+          const key = i => i.id || (i.name || i.className) + '|' + i.value;
+          const isBox = i => /checkbox|radio/.test(i.type);
+          const kept = [...card.querySelectorAll('[data-pz-typed]')].map(i => [isBox(i) ? key(i) : i.id, isBox(i), isBox(i) ? i.checked : i.value]);
+          const open = [...card.querySelectorAll('details[open] > summary')].map(x => x.textContent);
+          renderGuestHomeCard();
+          const all = [...card.querySelectorAll('input,select,textarea')];
+          kept.forEach(([k, box, v]) => {
+            const i = all.find(x => (box ? key(x) : x.id) === k);
+            if (!k || !i) return;
+            if (box) i.checked = v; else i.value = v;
+            i.dataset.pzTyped = '1';
+          });
+          card.querySelectorAll('details > summary').forEach(x => { if (open.includes(x.textContent)) x.parentElement.open = true; });
+          if (typeof filterGuestRankTable === 'function' && document.getElementById('gRankSearch')?.value) filterGuestRankTable();
+        } else renderGuestMyRequests();
       } else renderGuestRequestsPanel();
     } catch (e) { console.warn('[PeakZone] guest requests render', e); }
   });
   const _rgh = renderGuestHomeCard;
   renderGuestHomeCard = function () { _rgh(); renderGuestMyRequests(); };
 })();
+
+['input', 'change'].forEach(t => document.addEventListener(t, e => { if (e.target.closest?.('#guestHomeCard')) e.target.dataset.pzTyped = '1'; }, true));
+
+// Điện thoại: bấm nút không tự bỏ con trỏ khỏi ô nhập, nên bỏ thủ công
+document.addEventListener('click', e => {
+  if (!e.target.closest?.('button')) return;
+  const el = document.activeElement;
+  if (el && /INPUT|SELECT|TEXTAREA/.test(el.tagName)) el.blur();
+}, true);
