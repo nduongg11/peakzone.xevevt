@@ -319,6 +319,12 @@ ${currentRoom.id ? `<p class="text-[11px] text-cyan-200 mt-1.5">🎟️ Vé <b>$
             </div>
         </section>
         <!-- THAO TÁC NHANH -->
+        <section class="p-4 rounded-2xl border-2 border-lime-400 bg-slate-900">
+            ${(() => { const m = liveMatches.find(x => x.mine);
+                if (m) return `<div class="text-2xl font-extrabold text-lime-300">🎾 Bạn ra sân: ${m.court}</div><div class="text-base text-white mt-1">${m.teamA} <b>vs</b> ${m.teamB}</div>`;
+                if (myAthlete) return `<div class="text-lg font-bold text-white">⏳ Bạn đang chờ ra sân</div><div class="text-sm text-slate-300">${waitingPlayers.length} người đang chờ</div>`;
+                return '<div class="text-base text-slate-300">Bạn chưa có trong danh sách chơi của phòng.</div>'; })()}
+        </section>
         <section class="space-y-2.5">
             <button type="button" onclick="guestPairMatch()" class="pz-qa-primary">
                 <span class="pz-qa-ico">🎲</span>

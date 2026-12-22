@@ -3,6 +3,26 @@
   const TABS = [['live', '⚡', 'Trực tiếp'], ['reg', '📝', 'Đăng ký'], ['rank', '🏆', 'Xếp hạng'], ['me', '👤', 'Tôi']];
   const BY_ID = { gSecLive: 'live', gSecRegister: 'reg', gSecMyReq: 'reg', gSecRank: 'rank', gSecProfile: 'me', pzGuestPayments: 'me', pzVenueReviews: 'me' };
   let active = 'live';
+  const opened = new Set();
+
+  // Chỉ "Vào phòng" mở sẵn; đặt sân và tạo phòng bấm mới hiện
+  function foldForms(box) {
+    const reg = box.querySelector('#gSecRegister');
+    if (!reg || reg.dataset.pzFold) return;
+    reg.dataset.pzFold = '1';
+    for (const card of [...reg.children]) {
+      const title = card.firstElementChild?.textContent.trim() || '';
+      if (/Vào phòng/.test(title)) { reg.prepend(card); continue; }
+      if (!/Đặt sân|Tạo phòng/.test(title)) continue;
+      const d = document.createElement('details');
+      d.open = opened.has(title);
+      d.innerHTML = '<summary class="p-3 rounded-xl bg-slate-800 text-base font-bold text-white cursor-pointer"></summary>';
+      d.firstChild.textContent = title + ' ▾';
+      d.addEventListener('toggle', () => { if (d.open) opened.add(title); else opened.delete(title); });
+      card.before(d);
+      d.appendChild(card);
+    }
+  }
 
   function tabOf(el) {
     if (BY_ID[el.id]) return BY_ID[el.id];
@@ -12,6 +32,7 @@
     const box = document.getElementById('guestHomeCard');
     const live = box?.querySelector('#gSecLive');
     if (!live) return;
+    foldForms(box);
     for (const el of live.parentElement.children) {
       if (el.matches('header,nav,.pz-guest-welcome,script,style')) continue;
       el.classList.toggle('pz-tab-off', tabOf(el) !== active);
