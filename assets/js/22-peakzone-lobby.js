@@ -14,7 +14,7 @@
   let cursor = null, pulling = false, noServer = false;
   let muted = new Set();            // id người đang bị KHÓA MÕM trong phòng của tôi
   let ownerMute = { code: '', muted: new Set(), log: [] }, showLog = false;
-  const RULES = `<div class="pzl-rules" style="border:1px solid #f59e0b;background:#451a03;color:#fef3c7;border-radius:10px;padding:10px 12px;margin:8px 0;font-size:13px;line-height:1.5;text-align:left"><b>QUY ĐỊNH PHÒNG ĐIỂM DANH</b><div>Đề nghị anh chị em tham gia vui lòng tuân thủ các quy định sau:</div><ul style="list-style:disc;padding-left:18px;margin:6px 0"><li>Không tổ chức, tham gia hoặc lôi kéo cá cược, cá độ dưới mọi hình thức.</li><li>Không sử dụng tiền hoặc lợi ích vật chất để đặt cược vào kết quả trận đấu.</li><li>Tôn trọng mọi người chơi, giữ thái độ văn minh và giao lưu lành mạnh.</li><li>Không có hành vi gây mất trật tự, xúc phạm hoặc làm ảnh hưởng đến trải nghiệm của người khác.</li></ul><div>Mong anh chị em cùng xây dựng cộng đồng PeakZone văn minh, lành mạnh và đoàn kết.</div><div>Trân trọng!</div></div>`;
+  const RULES = `<div class="pzl-rules" style="border:1px solid #f59e0b;background:#451a03;color:#fef3c7;border-radius:10px;padding:10px 12px;margin:8px 0;font-size:13px;line-height:1.5;text-align:left"><b>QUY ĐỊNH PHÒNG ĐIỂM DANH</b><div>Yêu cầu tất cả anh chị em không tổ chức cá cược dưới mọi hình thức trong khuôn viên và các hoạt động của sân.</div></div>`;
 
   const rpc = async (fn, args) => {
     const { data, error } = await sbClient.rpc(fn, args);
