@@ -3386,7 +3386,7 @@ table.pz-short #gRankBody tr:nth-child(n+6){display:none}
         async function handleAddPlayer(e) {
             e.preventDefault();
             const guest = isGuest();
-            if (guest) { toast('Bấm BẮT ĐẦU XÉ VÉ trong Phòng điểm danh để đăng ký chơi.', 'info'); closeModal('addPlayerModal'); return; }
+            if (guest) { toast('Bấm BẮT ĐẦU XÉ VÉ trong Sảnh chờ để đăng ký chơi.', 'info'); closeModal('addPlayerModal'); return; }
             const roomId = document.getElementById('apRoomId').value;
             const room = getRoom(roomId);
             if (!room) { toast('Phòng không tồn tại!', 'error'); return; }
@@ -8697,7 +8697,7 @@ ${currentRoom.id ? `<p class="text-[11px] text-cyan-200 mt-1.5">🎟️ Vé <b>$
         <!-- 5. HỒ SƠ CÁ NHÂN -->
         <section id="gSecProfile" class="p-4 rounded-2xl bg-[#0f172a] border border-slate-800 space-y-3">
             <h3 class="text-sm font-bold text-cyan-300">👤 Hồ sơ cá nhân</h3>
-            ${!myAthlete ? `<div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200">Số điện thoại này chưa có hồ sơ người chơi trong sân nên chưa có số liệu. Hãy bấm <b>BẮT ĐẦU XÉ VÉ</b> trong Phòng điểm danh; trận đấu và Nộp/Húp của bạn sẽ hiện ở đây. <button type="button" onclick="scrollGuestSection('gSecRegister')" class="ml-1 underline font-semibold">Đăng ký</button></div>` : (myPending ? '<div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200">⏳ Yêu cầu check-in của bạn đang chờ chủ sân duyệt.</div>' : '')}
+            ${!myAthlete ? `<div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200">Số điện thoại này chưa có hồ sơ người chơi trong sân nên chưa có số liệu. Hãy bấm <b>BẮT ĐẦU XÉ VÉ</b> trong Sảnh chờ; trận đấu và Nộp/Húp của bạn sẽ hiện ở đây. <button type="button" onclick="scrollGuestSection('gSecRegister')" class="ml-1 underline font-semibold">Đăng ký</button></div>` : (myPending ? '<div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200">⏳ Yêu cầu check-in của bạn đang chờ chủ sân duyệt.</div>' : '')}
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
                 <div class="p-3 rounded-xl bg-slate-900 border border-slate-800">
                     <div class="text-slate-400">Vận động viên</div>
@@ -9336,7 +9336,7 @@ sanitizeUrlSecrets();
 
   // ---------- Khách gửi yêu cầu ----------
   window.submitGuestRequest = async function (type) {
-    if (type === 'room') { toast('Bấm BẮT ĐẦU XÉ VÉ trong Phòng điểm danh.', 'info'); return; }
+    if (type === 'room') { toast('Bấm BẮT ĐẦU XÉ VÉ trong Sảnh chờ.', 'info'); return; }
     if (window.__gReqBusy) return;
     if (!isGuest()) { toast('Chỉ khách mới gửi được yêu cầu này.', 'error'); return; }
     const s = window.session || session || {};
@@ -11644,7 +11644,8 @@ setInterval(() => { bell.style.display = isOwner() ? 'block' : 'none'; }, 1000);
 </script>
 <style>body.pz-guest-mode :is([onclick^="openAddPlayerModal"],[onclick="openManualMatchModal()"],[onclick="autoPairMatch()"]){display:none!important}</style>
 <script src="/peakzone-games.js"></script>
-<script src="/peakzone-lobby.js"></script>
+<script src="/21-quyen-chu-san.js"></script>
+    <script src="/peakzone-lobby.js"></script>
 <script src="/17-push-notifications.js" defer></script>
 </body>
 </html>
